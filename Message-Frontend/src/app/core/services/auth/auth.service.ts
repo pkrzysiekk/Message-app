@@ -1,3 +1,4 @@
+import { environment } from '../../../../environments/environment';
 import { computed, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
 import { AuthUser } from './models/auth-user.model';
 import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -16,7 +17,7 @@ import { ChatService } from '../chat/chat-service';
 export class AuthService {
   handler = inject(HttpBackend);
   http = inject(HttpClient);
-  baseApiUrl = 'https://localhost:5000/api/auth';
+  baseApiUrl = `${environment.apiUrl}/auth`;
   authUser = signal<AuthUser>({
     username: null,
     userId: null,

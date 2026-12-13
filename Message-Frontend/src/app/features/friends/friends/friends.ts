@@ -4,11 +4,11 @@ import { forkJoin, Observable, of } from 'rxjs';
 import { FriendsService } from '../../../core/services/friends/friends-service';
 import { UserService } from '../../../core/services/user/user-service';
 import { User } from '../../../core/models/user';
-import { ImageParsePipe } from '../../../shared/pipes/image-parse-pipe/image-parse-pipe';
+import { AvatarUrlPipe } from '../../../shared/pipes/avatar-url-pipe';
 
 @Component({
   selector: 'app-friends',
-  imports: [ImageParsePipe, RouterLink],
+  imports: [AvatarUrlPipe, RouterLink],
   templateUrl: './friends.html',
   styleUrl: './friends.css',
 })

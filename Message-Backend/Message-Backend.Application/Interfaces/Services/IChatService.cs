@@ -1,15 +1,13 @@
 using Message_Backend.Domain.Entities;
+using Message_Backend.Domain.Models.Enums;
 
 namespace Message_Backend.Application.Interfaces.Services;
 
-public interface IChatService :IBaseService<Chat,int>
+public interface IChatService
 {
-   public Task<IEnumerable<Chat>> GetAllGroupChats(int groupId);
-   public Task<Chat> Create(Chat chat);
-   public Task<Chat> Update(Chat chat);
-   public Task AddChatToGroup(Chat chat);
-   public Task<IEnumerable<Chat>> GetUserChats(int userId);
-   public Task<IEnumerable<Chat>> GetUserChatsInGroup(int userId,int groupId);
-   public Task EnsureUserChatsExists(int userId, int groupId);
-
+    Task<Chat> Get(int chatId, int userId);
+    Task<List<Chat>> GetAccessibleChats(int groupId, int userId);
+    Task<Chat> Create(int actorId, int groupId, string name, GroupRole forRole);
+    Task<Chat> Update(int actorId, int chatId, string name, GroupRole forRole);
+    Task Delete(int actorId, int chatId);
 }

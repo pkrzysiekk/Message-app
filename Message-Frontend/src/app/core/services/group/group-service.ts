@@ -1,3 +1,4 @@
+import { environment } from '../../../../environments/environment';
 import { inject, Injectable, signal } from '@angular/core';
 import { Group } from './models/group';
 import { HttpClient } from '@angular/common/http';
@@ -11,7 +12,7 @@ import { User } from '../../models/user';
 })
 export class GroupService {
   http = inject(HttpClient);
-  baseApiUrl = 'https://localhost:5000/api/group';
+  baseApiUrl = `${environment.apiUrl}/group`;
   userService = inject(UserService);
   selectedUserGroupRole = signal<GroupRole | null>(null);
   groups = signal<Group[]>([]);
@@ -33,10 +34,8 @@ export class GroupService {
 
   setUserGroupRole(groupId: number) {
     this.getUserRoleInGroup(groupId).subscribe({
-      next: (role) => {
-        console.log(role);
-        this.selectedUserGroupRole.set(role);
-      },
+      next: (role) => this.selectedUserGroupRole.set(role),
+      error: () => this.selectedUserGroupRole.set(null),
     });
   }
 
@@ -49,15 +48,16 @@ export class GroupService {
   }
 
   createGroup(groupName: string) {
-    const group: Group = {
-      groupName: groupName,
-      groupType: 1,
-    };
-    return this.http.post<Group>(`${this.baseApiUrl}`, group);
+    return this.http.post<Group>(`${this.baseApiUrl}`, { groupName });
   }
 
-  updateGroup(group: Group) {
-    return this.http.put(`${this.baseApiUrl}`, group);
+  renameGroup(groupId: number, groupName: string) {
+    return this.http.put(`${this.baseApiUrl}/${groupId}`, { groupName });
+  }
+
+  /** Leaving = removing yourself. The owner can only leave when nobody else is left. */
+  leaveGroup(groupId: number) {
+    return this.removeUser(this.userService.localUser()!.id, groupId);
   }
 
   deleteGroup(groupId: number) {
@@ -77,7 +77,6 @@ export class GroupService {
   }
 
   updateUserRole(userId: number, req: UserRoleRequest) {
-    console.log('req', req);
     return this.http.put(`${this.baseApiUrl}/${userId}/update-group-role`, req);
   }
 

@@ -1,107 +1,63 @@
-using Message_Backend.Application.Interfaces;
 using Message_Backend.Application.Interfaces.Services;
 using Message_Backend.Application.Mappers;
 using Message_Backend.Application.Models.DTOs;
-using Message_Backend.Domain.Entities;
+using Message_Backend.Presentation.ApiRequests;
 using Message_Backend.Presentation.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Message_Backend.Presentation.Controllers
+namespace Message_Backend.Presentation.Controllers;
+
+[Route("api/[controller]")]
+[Authorize]
+[ApiController]
+public class ChatController : ControllerBase
 {
-    [Route("api/[controller]")]
-    [Authorize]
-    [ApiController]
-    public class ChatController : ControllerBase
+    private readonly IChatService _chatService;
+    private readonly IUserChatService _userChatService;
+
+    public ChatController(IChatService chatService, IUserChatService userChatService)
     {
-        private readonly IChatService _chatService;
-        private readonly IUserChatService _userChatService;
-        public ChatController(IChatService chatService, IUserChatService userChatService)
-        {
-            _chatService = chatService;
-            _userChatService = userChatService;
-        }
-        
-        [HttpGet("{chatId}")]
-        [Authorize(Policy = "UserHasRequiredRoleInGroup")]
-        public async Task<ActionResult<ChatDto>> Get([FromRoute] int chatId)
-        {
-            var chat = await _chatService.GetById(chatId);
-            return Ok(chat.ToDto());
-        }
-
-        [HttpPost]
-        [Authorize(Policy = "CanCreateChatWithProvidedRole")]
-        public async Task<ActionResult> Post([FromBody] ChatDto chatDto)
-        {
-            var chat = chatDto.ToBo();
-             await _chatService.AddChatToGroup(chat);
-            return CreatedAtAction(nameof(Get), new { chatId = chat.Id }, chat.ToDto());
-        }
-
-        [HttpPut]
-        [Authorize(Policy = "CanCreateChatWithProvidedRole")]
-        public async Task<ActionResult> Put([FromBody] ChatDto chatDto)
-        {
-            var chat = chatDto.ToBo();
-            await _chatService.Update(chat);
-            return Ok();
-        }
-
-        // DELETE api/<ChatController>/5
-        [HttpDelete("{chatId}")]
-        [Authorize(Policy = "UserHasRequiredRoleInGroup")]
-        public async Task<ActionResult> Delete([FromRoute] int chatId)
-        {
-            await _chatService.Delete(chatId);
-            return Ok();
-        }
-
-        [HttpGet("group/{groupId}")]
-        [Authorize(Policy = "GroupMember")]
-        public async Task<ActionResult<IEnumerable<ChatDto>>> GetAllGroupChats([FromRoute] int groupId)
-        {
-            var chats =await  _chatService.GetAllGroupChats(groupId);
-            var chatsDto=chats.Select(x=>x.ToDto()).ToList();
-            return Ok(chatsDto);
-        }
-
-        [HttpGet("user-chats")]
-        [Authorize(Policy = "SameUser")]
-        //For Development Only
-        public async Task<ActionResult<IEnumerable<ChatDto>>> GetAllUserChats()
-        {
-            var userId = CookieHelper.GetUserIdFromCookie(User);
-            var userChats=await _chatService.GetUserChats(userId);
-            return Ok(userChats.Select(x=>x.ToDto()).ToList());
-        }
-
-        [HttpGet("{groupId}/chats")]
-        [Authorize(Policy = "GroupMember")]
-        public async Task<ActionResult<IEnumerable<ChatDto>>> GetUserChatsInGroup([FromRoute] int groupId)
-        {
-           var userId = CookieHelper.GetUserIdFromCookie(User);
-           var userChatsInGroup= await _chatService.GetUserChatsInGroup(userId, groupId);
-           return Ok(userChatsInGroup.Select(c=>c.ToDto()).ToList());
-        }
-
-        [HttpPut("user-chat-info")]
-        public async Task<ActionResult>
-            UpdateUserChats([FromBody] UserChatDto userChatDto)
-        {
-            var userId = CookieHelper.GetUserIdFromCookie(User);
-            userChatDto.UserId = userId;
-            var userChat = userChatDto.ToBo();
-            await _userChatService.Update(userChat);
-            return Ok();
-        }
-
-        [HttpGet("user-chat-info/{chatId}")]
-        public async Task<ActionResult<int>> GetUserNewMessagesCountByChat([FromRoute] int chatId)
-        {
-            var userId = CookieHelper.GetUserIdFromCookie(User);
-            var newMessagesCount = await _userChatService.GetNewMessagesCountByChat(userId, chatId);
-            return Ok(newMessagesCount);
-        }
+        _chatService = chatService;
+        _userChatService = userChatService;
     }
+
+    [HttpGet("{chatId:int}")]
+    public async Task<ActionResult<ChatDto>> Get([FromRoute] int chatId) =>
+        Ok((await _chatService.Get(chatId, User.GetUserId())).ToDto());
+
+    [HttpPost]
+    public async Task<ActionResult<ChatDto>> Post([FromBody] CreateChatRequest request)
+    {
+        var chat = await _chatService.Create(User.GetUserId(), request.GroupId, request.ChatName, request.ForRole);
+        return CreatedAtAction(nameof(Get), new { chatId = chat.Id }, chat.ToDto());
+    }
+
+    [HttpPut("{chatId:int}")]
+    public async Task<ActionResult<ChatDto>> Put([FromRoute] int chatId, [FromBody] UpdateChatRequest request) =>
+        Ok((await _chatService.Update(User.GetUserId(), chatId, request.ChatName, request.ForRole)).ToDto());
+
+    [HttpDelete("{chatId:int}")]
+    public async Task<ActionResult> Delete([FromRoute] int chatId)
+    {
+        await _chatService.Delete(User.GetUserId(), chatId);
+        return Ok();
+    }
+
+    /// <summary>Chats of the group the caller can see (by role).</summary>
+    [HttpGet("{groupId:int}/chats")]
+    [HttpGet("group/{groupId:int}")]
+    public async Task<ActionResult<IEnumerable<ChatDto>>> GetUserChatsInGroup([FromRoute] int groupId) =>
+        Ok((await _chatService.GetAccessibleChats(groupId, User.GetUserId())).Select(c => c.ToDto()));
+
+    [HttpPut("user-chat-info")]
+    public async Task<ActionResult> MarkRead([FromBody] MarkReadRequest request)
+    {
+        await _userChatService.MarkRead(User.GetUserId(), request.ChatId, request.LastMessageId);
+        return Ok();
+    }
+
+    [HttpGet("user-chat-info/{chatId:int}")]
+    public async Task<ActionResult<int>> GetUnreadCount([FromRoute] int chatId) =>
+        Ok(await _userChatService.GetUnreadCount(User.GetUserId(), chatId));
 }

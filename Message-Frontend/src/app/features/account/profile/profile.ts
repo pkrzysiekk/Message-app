@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { UserService } from '../../../core/services/user/user-service';
-import { ImageParsePipe } from '../../../shared/pipes/image-parse-pipe/image-parse-pipe';
+import { AvatarUrlPipe } from '../../../shared/pipes/avatar-url-pipe';
 import { form, Field, required, email } from '@angular/forms/signals';
 import { ChangePasswordRequest } from '../../../core/services/user/DTO/changePasswordRequest';
 import { httpErrorMessage } from '../../../shared/utils/http-error-message';
@@ -9,7 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 @Component({
   selector: 'app-profile',
-  imports: [ImageParsePipe, Field],
+  imports: [AvatarUrlPipe, Field],
   templateUrl: './profile.html',
   styleUrl: './profile.css',
 })

@@ -1,10 +1,10 @@
+import { environment } from '../../../../environments/environment';
 import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
 import { catchError, Observable, of, shareReplay, tap } from 'rxjs';
 import { inject, Injectable, signal } from '@angular/core';
 import { User } from '../../models/user';
 import { ChangePasswordRequest } from './DTO/changePasswordRequest';
 import { ChangeEmailRequest } from './DTO/changeEmailRequest';
-import { Image } from '../../models/image';
 
 /** Requests marked with this don't trigger the global "401 → go to login" redirect. */
 export const SKIP_AUTH_REDIRECT = new HttpContextToken<boolean>(() => false);
@@ -13,7 +13,7 @@ export const SKIP_AUTH_REDIRECT = new HttpContextToken<boolean>(() => false);
   providedIn: 'root',
 })
 export class UserService {
-  userApiUrl = 'https://localhost:5000/api/user';
+  userApiUrl = `${environment.apiUrl}/user`;
   http = inject(HttpClient);
   localUser = signal<User | null>(null);
   /** True once we know whether someone is logged in (user or null). */

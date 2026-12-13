@@ -1,79 +1,40 @@
-using Message_Backend.Application.Interfaces;
 using Message_Backend.Application.Interfaces.Services;
-using Message_Backend.Application.Mappers;
 using Message_Backend.Application.Models.DTOs;
-using Message_Backend.Domain.Entities;
+using Message_Backend.Presentation.ApiRequests;
+using Message_Backend.Presentation.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Message_Backend.Presentation.Controllers
+namespace Message_Backend.Presentation.Controllers;
+
+/// <summary>Reading, editing and deleting messages. Sending goes through the SignalR hub.</summary>
+[Route("api/[controller]")]
+[Authorize]
+[ApiController]
+public class MessageController : ControllerBase
 {
-    [Route("api/[controller]")]
-    [Authorize]
-    [ApiController]
-    public class MessageController : ControllerBase
+    private readonly IMessageService _messageService;
+
+    public MessageController(IMessageService messageService) => _messageService = messageService;
+
+    [HttpGet("{messageId:long}")]
+    public async Task<ActionResult<MessageDto>> Get([FromRoute] long messageId) =>
+        Ok(await _messageService.Get(messageId, User.GetUserId()));
+
+    [HttpPut("{messageId:long}")]
+    public async Task<ActionResult<MessageDto>> Put([FromRoute] long messageId, [FromBody] EditMessageRequest request) =>
+        Ok(await _messageService.Edit(User.GetUserId(), messageId, request.Content));
+
+    [HttpDelete("{messageId:long}")]
+    public async Task<ActionResult> Delete([FromRoute] long messageId)
     {
-        private readonly IMessageService _messageService;
-        public MessageController(IMessageService messageService)
-        {
-            _messageService = messageService;
-        }
-
-        // GET api/<MessageController>/5
-        [HttpGet("{messageId}")]
-        [Authorize(Policy = "CanReadMessage")]
-        public async Task<ActionResult> Get(long messageId)
-        {
-            var message = await _messageService.GetById(messageId);
-            return Ok(message.ToDto());
-        }
-
-        // POST api/<MessageController>
-        [HttpPost]
-        [Authorize(Policy = "UserHasRequiredChatRole")]
-        public async Task<ActionResult> Post([FromBody] MessageDto messageDto)
-        {
-            var message = messageDto.ToBo();
-            MessageContent messageContent = new MessageContent()
-            {
-                Data = messageDto.Content
-            };
-            
-            await _messageService.Add(message);
-            return CreatedAtAction(nameof(Get), new { messageId = message.Id }, message);
-
-        }
-
-        // PUT api/<MessageController>/5
-        [HttpPut("{messageId}")]
-        [Authorize(Policy = "UserIsSender")]
-        public async Task<ActionResult> 
-            Put([FromRoute] long messageId,[FromBody] MessageDto messageDto)
-        {
-            MessageContent messageContent = new MessageContent()
-            {
-                Data = messageDto.Content
-            };
-            await _messageService.Update(messageId,messageContent);
-            return NoContent();
-        }
-
-        // DELETE api/<MessageController>/5
-        [HttpDelete("{messageId}")]
-        [Authorize(Policy = "UserCanDelete")]
-        public async Task<ActionResult> Delete([FromRoute] long messageId)
-        {
-            await _messageService.Delete(messageId);
-            return NoContent();
-        }
-
-        [HttpGet("{chatId}/messages")]
-        public async Task<ActionResult<List<MessageDto>>>
-            GetMessages([FromRoute] int chatId, [FromQuery] int pageSize, [FromQuery] DateTime? messageSince)
-        {
-            var messages = await _messageService.GetChatMessages(chatId,pageSize, messageSince);
-            return Ok(messages.Select(c=>c.ToDto()).ToList());
-        }
-        
+        await _messageService.Delete(User.GetUserId(), messageId);
+        return NoContent();
     }
+
+    /// <param name="beforeId">Id of the oldest message already loaded; omit for the newest page.</param>
+    [HttpGet("{chatId:int}/messages")]
+    public async Task<ActionResult<List<MessageDto>>> GetMessages(
+        [FromRoute] int chatId, [FromQuery] int pageSize = 20, [FromQuery] long? beforeId = null) =>
+        Ok(await _messageService.GetChatMessages(User.GetUserId(), chatId, pageSize, beforeId));
 }

@@ -22,14 +22,14 @@ import { FriendsInvitation } from '../../core/DTO/friendsInvitation';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { User } from '../../core/models/user';
 import { forkJoin, map, of, switchMap, take } from 'rxjs';
-import { ImageParsePipe } from '../../shared/pipes/image-parse-pipe/image-parse-pipe';
+import { AvatarUrlPipe } from '../../shared/pipes/avatar-url-pipe';
 import { GroupService } from '../../core/services/group/group-service';
 import { GroupOptions } from './group-options/group-options';
 import { error } from 'console';
 
 @Component({
   selector: 'app-group',
-  imports: [Field, ChatComponent, ImageParsePipe, GroupOptions],
+  imports: [Field, ChatComponent, AvatarUrlPipe, GroupOptions],
   templateUrl: './group.html',
   styleUrl: './group.css',
 })
@@ -67,7 +67,6 @@ export class GroupView {
 
   onSearch(event: any) {
     const value = event.target.value as string;
-    console.log(value);
     this.searchTerm.set(value);
   }
 
@@ -80,7 +79,6 @@ export class GroupView {
           .subscribe({
             next: (messageCount) => {
               c.newMessageCount = messageCount;
-              console.log('updated chat', c);
             },
           });
       });
@@ -126,7 +124,6 @@ export class GroupView {
         this.refreshSignal.update((v) => v + 1);
       },
       error: () => {
-        console.log('err');
         this.chatService.setSelectedChat(null);
         this.selectedGroup.set(null);
       },
@@ -227,7 +224,6 @@ export class GroupView {
 
   onChatCreate() {
     if (this.createChatForm().invalid()) return;
-    console.log('Role', this.createChatModel().ForRole);
     this.chatService
       .create({
         chatName: this.createChatModel().chatName,
@@ -240,7 +236,6 @@ export class GroupView {
           this.createChatModel.set({ chatName: '', ForRole: '' });
           this.createChatForm().reset();
           this.refreshChats();
-          this.messageService.sendJoinChatEvent(this.selectedGroup()?.groupId!, chat.id!);
         },
       });
   }
@@ -265,7 +260,6 @@ export class GroupView {
       .subscribe({
         next: (friends) => {
           this.fetchedFriends.set(friends);
-          console.log(friends);
         },
       });
   }
@@ -290,7 +284,6 @@ export class GroupView {
             next.add(userId);
             return next;
           });
-          this.messageService.sendJoinGroupEvent(this.selectedGroup()?.groupId!);
         },
       });
   }

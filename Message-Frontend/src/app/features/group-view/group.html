@@ -168,7 +168,7 @@
         <ul class="-mx-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto">
           @for (friend of filteredFriends(); track friend.id) {
             <li class="row px-2 py-2">
-              <img [src]="(friend.avatar | imageParse) ?? 'pic_placeholder.png'" class="avatar size-9" alt="" />
+              <img [src]="friend | avatarUrl" class="avatar size-9" alt="" />
               <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ friend.username }}</span>
               @if (!invitedIds().has(friend.id)) {
                 <button type="button" class="btn btn-primary btn-sm" (click)="onInvite(friend.id)">Add</button>

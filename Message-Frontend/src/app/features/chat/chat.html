@@ -49,9 +49,10 @@
             @if (first) {
               <img
                 class="avatar size-9 cursor-pointer"
-                [src]="(avatarFor(message.senderId!)() | imageParse) ?? 'pic_placeholder.png'"
+                [src]="avatarFor(message.senderId)"
                 alt=""
-                [routerLink]="['/user', message.senderId]"
+                [class.pointer-events-none]="message.senderId == null"
+                [routerLink]="message.senderId != null ? ['/user', message.senderId] : null"
               />
             }
           </div>
@@ -61,11 +62,15 @@
           @if (first) {
             <div class="mb-1 flex items-baseline gap-2 px-1">
               @if (!mine) {
-                <span
-                  class="cursor-pointer text-sm font-semibold text-fg hover:underline"
-                  [routerLink]="['/user', message.senderId]"
-                  >{{ message.senderName }}</span
-                >
+                @if (message.senderId != null) {
+                  <span
+                    class="cursor-pointer text-sm font-semibold text-fg hover:underline"
+                    [routerLink]="['/user', message.senderId]"
+                    >{{ message.senderName }}</span
+                  >
+                } @else {
+                  <span class="text-sm font-semibold text-faint italic">{{ message.senderName }}</span>
+                }
               }
               <span class="text-[0.7rem] text-faint">
                 {{ message.sentAt | date: (isToday(message.sentAt!) ? 'HH:mm' : 'dd.MM.yyyy, HH:mm') }}
@@ -154,7 +159,10 @@
     }
   </div>
 
-  <div class="shrink-0 border-t border-line p-3 sm:p-4">
+  <div class="relative shrink-0 border-t border-line p-3 sm:p-4">
+    <p class="pointer-events-none absolute -top-6 left-5 h-5 animate-pulse text-xs text-muted" aria-live="polite">
+      {{ typingLabel() }}
+    </p>
     @if (sendError()) {
       <div class="alert-error mb-2 flex items-center gap-2 py-2">
         <span class="flex-1">{{ sendError() }}</span>
@@ -173,10 +181,17 @@
           />
         </svg>
       </button>
-      <input #fileInput type="file" class="hidden" (change)="onFileSelected($event)" />
+      <input
+        #fileInput
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        class="hidden"
+        (change)="onFileSelected($event)"
+      />
       <input
         type="text"
         (keypress)="onSendByKey($event)"
+        (input)="onTyping()"
         [field]="messageToSendForm.message"
         [placeholder]="'Message #' + (selectedChat()?.chatName ?? '')"
         class="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[0.95rem] text-fg outline-none placeholder:text-faint focus-visible:outline-none"

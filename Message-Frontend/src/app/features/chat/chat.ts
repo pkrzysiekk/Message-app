@@ -11,27 +11,24 @@ import {
   ViewChild,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { form, Field, required } from '@angular/forms/signals';
+import { form, Field, maxLength, required } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 
 import { Chat } from '../../core/services/chat/models/chat';
 import { Message } from '../../core/services/message/models/message';
 import { MessageService } from '../../core/services/message/message-service';
 import { UserService } from '../../core/services/user/user-service';
-import { Image } from '../../core/models/image';
 
-import { ImageParsePipe } from '../../shared/pipes/image-parse-pipe/image-parse-pipe';
+import { avatarUrl } from '../../shared/pipes/avatar-url-pipe';
 import { MessageToDataUrlPipe } from '../../shared/pipes/message-to-dataUrl-pipe';
-import { takeUntil } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { GroupService } from '../../core/services/group/group-service';
-import { GroupOptions } from '../group-view/group-options/group-options';
 import { ChatDetails } from './chat-details/chat-details';
 import { ChatService } from '../../core/services/chat/chat-service';
 
 @Component({
   selector: 'app-chat',
-  imports: [DatePipe, Field, ImageParsePipe, RouterLink, MessageToDataUrlPipe, ChatDetails],
+  imports: [DatePipe, Field, RouterLink, MessageToDataUrlPipe, ChatDetails],
   templateUrl: './chat.html',
   styleUrl: './chat.css',
 })
@@ -42,7 +39,8 @@ export class ChatComponent {
   messagesFromHub = signal<Message[]>([]);
   paginationPage = signal(1);
   paginationPageSize = signal(20);
-  userAvatars = signal<Map<number, Image>>(new Map());
+  /** senderId → avatarVersion (null = no avatar). */
+  userAvatars = signal<Map<number, number | null>>(new Map());
   messageService = inject(MessageService);
   chatService = inject(ChatService);
   userService = inject(UserService);
@@ -62,7 +60,15 @@ export class ChatComponent {
     return Array.from(uniqueMessagesMap.values());
   });
 
-  avatarFor = (userId: number) => computed(() => this.userAvatars().get(userId));
+  avatarFor(userId: number | null | undefined) {
+    if (userId == null) return avatarUrl(null);
+    return avatarUrl({ id: userId, avatarVersion: this.userAvatars().get(userId) });
+  }
+
+  /** "Anna is typing…" – names expire a few seconds after the last typing event. */
+  typingUsers = signal<string[]>([]);
+  private typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private lastTypingSentAt = 0;
 
   constructor() {
     this.selectedChat = this.chatService.selectedChat;
@@ -71,6 +77,48 @@ export class ChatComponent {
     this.loadUsersAvatar();
     this.handleMessageDelete();
     this.handleUserChatInfoUpdate();
+    this.handleMessageEdits();
+    this.handleTyping();
+  }
+
+  handleMessageEdits() {
+    this.messageService.editedMessage$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((msg) => {
+      if (msg.chatId !== this.selectedChat()?.id) return;
+      this.messages.update((list) => this.replaceMessage(list, msg));
+      this.messagesFromHub.update((list) => this.replaceMessage(list, msg));
+    });
+  }
+
+  handleTyping() {
+    this.messageService.typing$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ chatId, username }) => {
+      if (chatId !== this.selectedChat()?.id) return;
+      clearTimeout(this.typingTimers.get(username));
+      if (!this.typingUsers().includes(username)) this.typingUsers.update((u) => [...u, username]);
+      this.typingTimers.set(
+        username,
+        setTimeout(() => {
+          this.typingUsers.update((u) => u.filter((n) => n !== username));
+          this.typingTimers.delete(username);
+        }, 4000),
+      );
+    });
+  }
+
+  typingLabel = computed(() => {
+    const names = this.typingUsers();
+    if (names.length === 0) return '';
+    if (names.length === 1) return `${names[0]} is typing…`;
+    if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`;
+    return 'Several people are typing…';
+  });
+
+  /** Called on input; tells the others at most every 2 s. */
+  onTyping() {
+    const chat = this.selectedChat();
+    const now = Date.now();
+    if (!chat || now - this.lastTypingSentAt < 2000) return;
+    this.lastTypingSentAt = now;
+    this.messageService.sendTyping(chat.id!);
   }
 
   handleChatChange() {
@@ -118,7 +166,9 @@ export class ChatComponent {
   }
 
   onMessageDelete(msgId: number) {
-    this.messageService.removeMessage(msgId);
+    this.messageService.removeMessage(msgId).catch(() => {
+      this.sendError.set("Message wasn't deleted. Please try again.");
+    });
   }
 
   handleSignalR() {
@@ -150,10 +200,10 @@ export class ChatComponent {
     const oldHeight = el.scrollHeight;
     const oldScrollTop = el.scrollTop;
 
-    const lastMessage = this.chatMessages()[0];
+    const oldestMessage = this.chatMessages()[0];
 
     this.messageService
-      .getChatMessages(this.selectedChat()!.id!, this.paginationPageSize(), lastMessage?.sentAt)
+      .getChatMessages(this.selectedChat()!.id!, this.paginationPageSize(), oldestMessage?.messageId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         error: () => this.isLoadingOlder.set(false),
@@ -171,30 +221,31 @@ export class ChatComponent {
       });
   }
 
+  private requestedAvatars = new Set<number>();
+
+  /** Looks up each sender once to learn their avatar version (the image itself is a cached URL). */
   loadUsersAvatar() {
     effect(() => {
       this.chatMessages().forEach((m) => {
-        if (!m.senderId) return;
-        if (this.userAvatars().has(m.senderId)) return;
+        const senderId = m.senderId;
+        if (senderId == null || this.requestedAvatars.has(senderId)) return;
+        this.requestedAvatars.add(senderId);
 
         this.userService
-          .getUser(m.senderId)
+          .getUser(senderId)
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe((user) => {
-            if (!user?.avatar) return;
-
-            this.userAvatars.update((map) => {
-              const copy = new Map(map);
-              copy.set(m.senderId!, user.avatar!);
-              return copy;
-            });
+            this.userAvatars.update((map) => new Map(map).set(senderId, user?.avatarVersion ?? null));
           });
       });
     });
   }
 
   messageToSendModel = model({ message: '' });
-  messageToSendForm = form(this.messageToSendModel, (schema) => required(schema.message));
+  messageToSendForm = form(this.messageToSendModel, (schema) => {
+    required(schema.message);
+    maxLength(schema.message, 4000);
+  });
 
   sendError = signal<string | null>(null);
   /** Files are sent through SignalR (5 MB limit) as base64, which adds ~33%. */
@@ -230,6 +281,10 @@ export class ChatComponent {
     if (!file || !chat) return;
 
     this.sendError.set(null);
+    if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)) {
+      this.sendError.set('Only PNG, JPEG, GIF or WebP images can be sent.');
+      return;
+    }
     if (file.size > this.maxFileSizeBytes) {
       this.sendError.set('File is too large (max 3.5 MB).');
       return;
@@ -247,6 +302,10 @@ export class ChatComponent {
     this.messages.set([]);
     this.messagesFromHub.set([]);
     this.userAvatars.set(new Map());
+    this.requestedAvatars.clear();
+    this.typingTimers.forEach((t) => clearTimeout(t));
+    this.typingTimers.clear();
+    this.typingUsers.set([]);
     this.paginationPage.set(1);
     this.hasOlderMessages.set(true);
     this.isLoadingOlder.set(false);

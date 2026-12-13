@@ -1,19 +1,16 @@
-using Message_Backend.Application.Models.DTOs;
 using Message_Backend.Domain.Entities;
-using Microsoft.AspNetCore.Http;
 
 namespace Message_Backend.Application.Interfaces.Services;
 
-public interface IUserService : IBaseService<User,int>
+public interface IUserService
 {
-   public Task Add(User user,string password);
-   public Task Update(User user);
-   public Task<IEnumerable<User>> SearchForUsers(string term);
-   public Task<User> GetUserWithAvatar(int userId);
-   public Task ChangePassword(int id, string oldPassword, string newPassword);
-   public Task ChangeEmail(int id, string email);
-   public Task ChangeOnlineStatus(int id,bool isOnline);
-   public Task SetAvatar(int id,IFormFile avatarContent);
-   public Task<AvatarDto> GetAvatar(int userId);
-   
+    Task<User> GetById(int id);
+    Task<List<User>> Search(string term, int callerId);
+    Task ChangePassword(int userId, string oldPassword, string newPassword);
+    Task ChangeEmail(int userId, string email);
+    Task SetAvatar(int userId, byte[] content, string contentType);
+    Task<Avatar> GetAvatar(int userId);
+    Task SetPresence(int userId, bool isOnline);
+    Task ResetPresence();
+    Task DeleteAccount(int userId);
 }

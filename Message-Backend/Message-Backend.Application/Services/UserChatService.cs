@@ -2,82 +2,95 @@ using Message_Backend.Application.Interfaces.Repository;
 using Message_Backend.Application.Interfaces.Services;
 using Message_Backend.Domain.Entities;
 using Message_Backend.Domain.Exceptions;
+using Message_Backend.Domain.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Message_Backend.Application.Services;
 
-public class UserChatService :BaseService<UserChat,int>,IUserChatService
+public class UserChatService : IUserChatService
 {
-    private readonly IMessageService _messageService;
-    public UserChatService
-        (IRepository<UserChat, int> repository,IMessageService messageService) : base(repository)
+    private readonly IRepository<UserChat, int> _userChats;
+    private readonly IRepository<Message, long> _messages;
+    private readonly IRepository<Chat, int> _chats;
+    private readonly IAccessService _access;
+
+    public UserChatService(IRepository<UserChat, int> userChats, IRepository<Message, long> messages,
+        IRepository<Chat, int> chats, IAccessService access)
     {
-        _messageService = messageService;
+        _userChats = userChats;
+        _messages = messages;
+        _chats = chats;
+        _access = access;
     }
 
-    public async Task Create(UserChat userChat)
+    public async Task SyncUserChats(int userId, int groupId)
     {
-        await _repository.Create(userChat);
+        var role = await _access.GetGroupRole(groupId, userId);
+        var groupChats = await _chats.GetAll().Where(c => c.GroupId == groupId).ToListAsync();
+        var accessible = groupChats.Where(c => c.IsAccessibleFor(role)).Select(c => c.Id).ToHashSet();
+        var groupChatIds = groupChats.Select(c => c.Id).ToList();
+        var existing = await _userChats.GetAll()
+            .Where(uc => uc.UserId == userId && groupChatIds.Contains(uc.ChatId))
+            .ToListAsync();
+
+        foreach (var stale in existing.Where(uc => !accessible.Contains(uc.ChatId)))
+            _userChats.Remove(stale);
+        foreach (var chatId in accessible.Except(existing.Select(uc => uc.ChatId)))
+            await _userChats.Add(new UserChat { UserId = userId, ChatId = chatId });
+        await _userChats.SaveChanges();
     }
 
-    public async Task<UserChat> FindByUserId(int userId, int chatId)
+    public async Task SyncGroup(int groupId)
     {
-        var userChatInfo = await
-            _repository.GetAll()
-                .FirstOrDefaultAsync(uc => uc.UserId == userId && uc.ChatId == chatId);
-        if (userChatInfo is null)
-            throw new NotFoundException("UserChat info has not been found");
-        return userChatInfo;
-    }
-    
-    public async Task Update(UserChat userChat)
-    {
-        var userChatToUpdate = await FindByUserId(userChat.UserId, userChat.ChatId);
-        if (userChatToUpdate == null)
-            throw new NotFoundException("Entity not found");
-        if (!userChat.LastMessageId.HasValue)
-            throw new NotFoundException("Message has to have LastMessageId when updating");
-        var message = await _messageService.GetById(userChat.LastMessageId.Value);
-        userChatToUpdate.LastMessageId = userChat.LastMessageId;
-        userChatToUpdate.LastReadAt=message.SentAt;
-        await _repository.Update(userChatToUpdate);
+        foreach (var memberId in await _access.GetGroupMemberIds(groupId))
+            await SyncUserChats(memberId, groupId);
     }
 
-    public async Task<UserChat?> GetByUserId(int userId, int chatId)
+    public async Task MarkRead(int userId, int chatId, long lastMessageId)
     {
-        var userChatInfo = await _repository.GetAll(q =>
-            q.Include(uc => uc.Chat)
-                .Include(uc => uc.Message)
-        ).FirstOrDefaultAsync(uc => uc.UserId == userId && uc.ChatId == chatId);
-        
-        return userChatInfo;
+        await _access.RequireChatAccess(chatId, userId);
+        var message = await _messages.GetById(lastMessageId);
+        if (message is null || message.ChatId != chatId)
+            throw new InvalidRequestException("This message doesn't belong to the chat");
+
+        var userChat = await _userChats.GetAll().FirstOrDefaultAsync(uc => uc.UserId == userId && uc.ChatId == chatId);
+        if (userChat is null)
+        {
+            userChat = new UserChat { UserId = userId, ChatId = chatId };
+            await _userChats.Add(userChat);
+        }
+        // Never move the read marker backwards (e.g. an older tab reporting late).
+        if (userChat.LastMessageId is null || userChat.LastMessageId < lastMessageId)
+        {
+            userChat.LastMessageId = lastMessageId;
+            userChat.LastReadAt = message.SentAt;
+        }
+        await _userChats.SaveChanges();
     }
 
-    public async Task<IEnumerable<UserChat>> GetUserChatsInGroup(int userId)
+    public async Task<int> GetUnreadCount(int userId, int chatId)
     {
-       var userChats = await _repository.GetAll()
-           .Where(uc => uc.UserId == userId).ToListAsync(); 
-       return userChats;
-    }
-
-    public async Task<int> GetNewMessagesCountByChat(int userId, int chatId)
-    {
-        var userChatInfo = await GetByUserId(userId, chatId);
-        if (userChatInfo.LastMessageId is null || userChatInfo.LastReadAt is null)
-            return await _messageService.GetNewMessagesCountByChat(chatId);
-        var newMessagesCount = await GetUserNewChatMessageCount(userId, chatId, userChatInfo.LastReadAt.Value);
-        return newMessagesCount;
-    }
-
-    private async Task<int> GetUserNewChatMessageCount(int userId, int chatId, DateTime lastReadAt)
-    {
-        return await _repository.GetAll() 
+        await _access.RequireChatAccess(chatId, userId);
+        var lastRead = await _userChats.GetAll()
             .Where(uc => uc.UserId == userId && uc.ChatId == chatId)
-            .SelectMany(uc => uc.Chat.Messages)
-            .CountAsync(m => m.SentAt > lastReadAt);
+            .Select(uc => uc.LastMessageId)
+            .FirstOrDefaultAsync();
+        return await _messages.GetAll().CountAsync(m =>
+            m.ChatId == chatId
+            && m.SenderId != userId
+            && m.Status != MessageStatus.Deleted
+            && (lastRead == null || m.Id > lastRead));
     }
 
-
-  
+    public async Task<bool> GroupHasNewMessages(int groupId, int userId)
+    {
+        var role = await _access.RequireGroupRole(groupId, userId);
+        var userChats = _userChats.GetAll().Where(uc => uc.UserId == userId);
+        return await _messages.GetAll().AnyAsync(m =>
+            m.Chat.GroupId == groupId
+            && m.Chat.ForRole <= role
+            && m.SenderId != userId
+            && m.Status != MessageStatus.Deleted
+            && !userChats.Any(uc => uc.ChatId == m.ChatId && uc.LastMessageId >= m.Id));
+    }
 }
-

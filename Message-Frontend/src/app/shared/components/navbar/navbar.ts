@@ -3,12 +3,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { UserService } from '../../../core/services/user/user-service';
 import { AuthService } from '../../../core/services/auth/auth.service';
 import { User } from '../../../core/models/user';
-import { ImageParsePipe } from '../../pipes/image-parse-pipe/image-parse-pipe';
+import { AvatarUrlPipe } from '../../pipes/avatar-url-pipe';
 import { ClickedOutside } from '../../directives/clicked-outside/clicked-outside';
 
 @Component({
   selector: 'app-navbar',
-  imports: [RouterLink, RouterLinkActive, ImageParsePipe, ClickedOutside],
+  imports: [RouterLink, RouterLinkActive, AvatarUrlPipe, ClickedOutside],
   templateUrl: './navbar.html',
   styleUrl: './navbar.css',
 })

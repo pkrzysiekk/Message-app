@@ -65,7 +65,8 @@ namespace Message_Backend.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.HasKey("Id");
 
@@ -116,7 +117,8 @@ namespace Message_Backend.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<int>("Type")
                         .HasColumnType("integer");
@@ -137,10 +139,11 @@ namespace Message_Backend.Migrations
                     b.Property<int>("ChatId")
                         .HasColumnType("integer");
 
-                    b.Property<long>("MessageContentId")
-                        .HasColumnType("bigint");
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea");
 
-                    b.Property<int>("SenderId")
+                    b.Property<int?>("SenderId")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("SentAt")
@@ -151,35 +154,16 @@ namespace Message_Backend.Migrations
 
                     b.Property<string>("Type")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("ChatId");
-
-                    b.HasIndex("MessageContentId")
-                        .IsUnique();
 
                     b.HasIndex("SenderId");
 
+                    b.HasIndex("ChatId", "Id");
+
                     b.ToTable("Message", (string)null);
-                });
-
-            modelBuilder.Entity("Message_Backend.Domain.Entities.MessageContent", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<byte[]>("Data")
-                        .IsRequired()
-                        .HasColumnType("bytea");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("MessageContent", (string)null);
                 });
 
             modelBuilder.Entity("Message_Backend.Domain.Entities.User", b =>
@@ -193,7 +177,7 @@ namespace Message_Backend.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
-                    b.Property<int>("AvatarId")
+                    b.Property<int?>("AvatarVersion")
                         .HasColumnType("integer");
 
                     b.Property<string>("ConcurrencyStamp")
@@ -269,14 +253,11 @@ namespace Message_Backend.Migrations
                     b.Property<int>("ChatId")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("LastMessageId")
-                        .HasColumnType("integer");
+                    b.Property<long?>("LastMessageId")
+                        .HasColumnType("bigint");
 
                     b.Property<DateTime?>("LastReadAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<long?>("MessageId")
-                        .HasColumnType("bigint");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
@@ -285,7 +266,7 @@ namespace Message_Backend.Migrations
 
                     b.HasIndex("ChatId");
 
-                    b.HasIndex("MessageId");
+                    b.HasIndex("LastMessageId");
 
                     b.HasIndex("UserId", "ChatId")
                         .IsUnique();
@@ -427,21 +408,12 @@ namespace Message_Backend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Message_Backend.Domain.Entities.MessageContent", "Content")
-                        .WithOne("Message")
-                        .HasForeignKey("Message_Backend.Domain.Entities.Message", "MessageContentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("Message_Backend.Domain.Entities.User", "Sender")
                         .WithMany("Messages")
                         .HasForeignKey("SenderId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Chat");
-
-                    b.Navigation("Content");
 
                     b.Navigation("Sender");
                 });
@@ -454,9 +426,10 @@ namespace Message_Backend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Message_Backend.Domain.Entities.Message", "Message")
+                    b.HasOne("Message_Backend.Domain.Entities.Message", "LastMessage")
                         .WithMany()
-                        .HasForeignKey("MessageId");
+                        .HasForeignKey("LastMessageId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Message_Backend.Domain.Entities.User", "User")
                         .WithMany()
@@ -466,7 +439,7 @@ namespace Message_Backend.Migrations
 
                     b.Navigation("Chat");
 
-                    b.Navigation("Message");
+                    b.Navigation("LastMessage");
 
                     b.Navigation("User");
                 });
@@ -529,12 +502,6 @@ namespace Message_Backend.Migrations
                     b.Navigation("Chats");
 
                     b.Navigation("UserGroups");
-                });
-
-            modelBuilder.Entity("Message_Backend.Domain.Entities.MessageContent", b =>
-                {
-                    b.Navigation("Message")
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Message_Backend.Domain.Entities.User", b =>

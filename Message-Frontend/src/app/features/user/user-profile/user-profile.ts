@@ -4,19 +4,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { UserService } from '../../../core/services/user/user-service';
 import { User } from '../../../core/models/user';
-import { ImageParsePipe } from '../../../shared/pipes/image-parse-pipe/image-parse-pipe';
+import { AvatarUrlPipe } from '../../../shared/pipes/avatar-url-pipe';
 import { FriendsService } from '../../../core/services/friends/friends-service';
 import { FriendsInvitation } from '../../../core/DTO/friendsInvitation';
 import { FriendsInvitationStatus } from '../../../core/DTO/FriendsInvitationStatus';
 import { Search } from '../search/search';
 import { httpErrorMessage } from '../../../shared/utils/http-error-message';
+import { MessageService } from '../../../core/services/message/message-service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 /** How the viewed user relates to the logged-in user. */
 export type Relation = 'loading' | 'self' | 'none' | 'outgoing' | 'incoming' | 'friends';
 
 @Component({
   selector: 'app-user-profile',
-  imports: [ImageParsePipe, Search, RouterLink],
+  imports: [AvatarUrlPipe, Search, RouterLink],
   templateUrl: './user-profile.html',
   styleUrl: './user-profile.css',
 })
@@ -47,6 +49,15 @@ export class UserProfile {
   });
 
   constructor() {
+    // Live online/offline updates (sent for friends and group mates).
+    inject(MessageService)
+      .presence$.pipe(takeUntilDestroyed())
+      .subscribe(({ userId, isOnline }) => {
+        const user = this.fetchedUser();
+        if (user && user.id === userId)
+          this.fetchedUser.set({ ...user, isOnline, lastSeen: new Date().toISOString() });
+      });
+
     this.route.paramMap.subscribe((params) => {
       const id = Number(params.get('id'));
       this.userId.set(Number.isFinite(id) && id > 0 ? id : null);

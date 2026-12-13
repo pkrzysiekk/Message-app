@@ -1,15 +1,11 @@
-using Message_Backend.Domain.Entities;
-
 namespace Message_Backend.Application.Interfaces.Services;
 
-public interface IUserChatService : IBaseService<UserChat, int>
+public interface IUserChatService
 {
-    public Task Create(UserChat userChat);
-    public Task<UserChat?> GetByUserId(int userId, int chatId);
-    public Task Update(UserChat userChat);
-    public Task<IEnumerable<UserChat>> GetUserChatsInGroup(int userId);
-    public Task<int> GetNewMessagesCountByChat(int userId, int chatId);
-
-
-
+    /// <summary>Creates read-state rows for chats the user can see and removes rows for chats they lost.</summary>
+    Task SyncUserChats(int userId, int groupId);
+    Task SyncGroup(int groupId);
+    Task MarkRead(int userId, int chatId, long lastMessageId);
+    Task<int> GetUnreadCount(int userId, int chatId);
+    Task<bool> GroupHasNewMessages(int groupId, int userId);
 }

@@ -1,35 +1,22 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
-        <RootNamespace>Message_Backend.Application</RootNamespace>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <RootNamespace>Message_Backend.Application</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>
       <ProjectReference Include="..\Message-Backend.Domain\Message-Backend.Domain.csproj" />
+    </ItemGroup>
 
-    </ItemGroup>
     <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+        <!-- Pinned: the version pulled in transitively has a known vulnerability -->
         <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-        <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
-        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16"/>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-        <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="10.0.3" />
-        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
-        <PackageReference Include="SignalRSwaggerGen" Version="4.10.0" />
-        <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="10.3.1" />
-        <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
     </ItemGroup>
+
 </Project>

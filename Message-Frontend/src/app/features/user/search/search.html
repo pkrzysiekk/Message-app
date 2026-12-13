@@ -28,7 +28,7 @@
         @for (user of fetchedUsers(); track user.id) {
           <li>
             <a [routerLink]="['/user', user.id]" class="menu-item py-2.5" (click)="deleteFetchedUsers()">
-              <img [src]="(user.avatar | imageParse) ?? 'pic_placeholder.png'" alt="" class="avatar size-9" />
+              <img [src]="user | avatarUrl" alt="" class="avatar size-9" />
               <span class="truncate font-semibold text-fg">{{ user.username }}</span>
             </a>
           </li>

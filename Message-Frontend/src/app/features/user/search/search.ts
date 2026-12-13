@@ -1,3 +1,4 @@
+import { environment } from '../../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -6,12 +7,12 @@ import { RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, of, Subject, switchMap } from 'rxjs';
 import { User } from '../../../core/models/user';
 import { UserService } from '../../../core/services/user/user-service';
-import { ImageParsePipe } from '../../../shared/pipes/image-parse-pipe/image-parse-pipe';
+import { AvatarUrlPipe } from '../../../shared/pipes/avatar-url-pipe';
 import { ClickedOutside } from '../../../shared/directives/clicked-outside/clicked-outside';
 
 @Component({
   selector: 'app-search',
-  imports: [FormsModule, ImageParsePipe, ClickedOutside, RouterLink],
+  imports: [FormsModule, AvatarUrlPipe, ClickedOutside, RouterLink],
   templateUrl: './search.html',
   styleUrl: './search.css',
 })
@@ -41,7 +42,7 @@ export class Search {
         switchMap((term) =>
           term
             ? this.http
-                .get<User[]>(`https://localhost:5000/api/user?term=${encodeURIComponent(term)}`)
+                .get<User[]>(`${environment.apiUrl}/user?term=${encodeURIComponent(term)}`)
                 .pipe(catchError(() => of([] as User[])))
             : of(null),
         ),

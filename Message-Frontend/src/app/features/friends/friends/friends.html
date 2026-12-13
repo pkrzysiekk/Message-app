@@ -27,7 +27,7 @@
           @for (inv of inviters(); track inv.id) {
             <li class="row">
               <img
-                [src]="(inv.avatar | imageParse) ?? 'pic_placeholder.png'"
+                [src]="inv | avatarUrl"
                 class="avatar size-11 cursor-pointer"
                 [routerLink]="['/user', inv.id]"
                 alt=""
@@ -53,7 +53,7 @@
         @for (inv of friends(); track inv.id) {
           <li class="row group">
             <img
-              [src]="(inv.avatar | imageParse) ?? 'pic_placeholder.png'"
+              [src]="inv | avatarUrl"
               class="avatar size-11 cursor-pointer"
               [routerLink]="['/user', inv.id]"
               alt=""

@@ -3,16 +3,17 @@ using Message_Backend.Domain.Models.Enums;
 
 namespace Message_Backend.Application.Interfaces.Services;
 
-public interface IGroupService :IBaseService<Group,int>
+public interface IGroupService
 {
-    public Task CreateGroup(Group group,int creatorId);
-    public Task UpdateGroup(Group group);
-    public Task<List<Group>> GetUserGroups(int userId);
-    public Task AddUserToGroup(int userId, int groupId,GroupRole role);
-    public Task RemoveUserFromGroup(int userId, int groupId);
-    public Task UpdateUserRoleInGroup(int userId, int groupId, GroupRole role);
-    public Task<GroupRole?> GetUserRoleInGroup(int userId, int groupId);
-    public Task<IEnumerable<User>> GetUsersInGroup(int groupId);
-    public Task<bool> GroupHasNewMessages(int groupId, int userId);
-
+    Task<Group> CreateGroup(string name, int creatorId);
+    Task<Group> GetForMember(int groupId, int userId);
+    Task<List<Group>> GetUserGroups(int userId);
+    Task Rename(int groupId, int actorId, string name);
+    Task Delete(int groupId, int actorId);
+    Task AddMember(int groupId, int actorId, int userId, GroupRole role);
+    /// <summary>Removes a member; when actor == target this is "leave the group".</summary>
+    Task RemoveMember(int groupId, int actorId, int targetId);
+    Task ChangeRole(int groupId, int actorId, int targetId, GroupRole role);
+    Task<GroupRole?> GetUserRole(int groupId, int actorId, int targetId);
+    Task<List<User>> GetMembers(int groupId, int actorId);
 }

@@ -8,102 +8,131 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Message_Backend.Application.Services;
 
-public class GroupService :BaseService<Group,int>,IGroupService
+public class GroupService : IGroupService
 {
-    private readonly IUserService _userService;
-    private readonly IUserChatService _userChatService;
-    public GroupService
-        (IRepository<Group,int> repository,
-            IUserService userService,
-            IUserChatService userChatService
-        ):base(repository)
+    private readonly IRepository<Group, int> _groups;
+    private readonly IUserRepository _users;
+    private readonly IAccessService _access;
+    private readonly IFriendsService _friends;
+    private readonly IUserChatService _userChats;
+    private readonly IRealtimeNotifier _notifier;
+
+    public GroupService(IRepository<Group, int> groups, IUserRepository users, IAccessService access,
+        IFriendsService friends, IUserChatService userChats, IRealtimeNotifier notifier)
     {
-        _userService = userService;
-        _userChatService = userChatService;
+        _groups = groups;
+        _users = users;
+        _access = access;
+        _friends = friends;
+        _userChats = userChats;
+        _notifier = notifier;
     }
 
-    public async Task CreateGroup(Group group,int creatorId)
+    private async Task<Group> Load(int groupId) =>
+        await _groups.GetAll(q => q.Include(g => g.UserGroups)).FirstOrDefaultAsync(g => g.Id == groupId)
+        ?? throw new ForbiddenException("You are not a member of this group");
+
+    private static List<int> MemberIds(Group group) => group.UserGroups.Select(ug => ug.UserId).ToList();
+
+    public async Task<Group> CreateGroup(string name, int creatorId)
     {
-        await _repository.Create(group);
-        await AddUserToGroup(creatorId,group.Id,GroupRole.Owner);
+        var group = Group.Create(name, creatorId, DateTime.UtcNow);
+        await _groups.Add(group);
+        await _groups.SaveChanges();
+        return group;
     }
 
-    public async Task UpdateGroup(Group group)
+    public async Task<Group> GetForMember(int groupId, int userId)
     {
-       await _repository.Update(group); 
+        var group = await Load(groupId);
+        group.RequireRole(userId, GroupRole.Member);
+        return group;
     }
-    public async Task<List<Group>> GetUserGroups(int userId)
-    {
-        var groups = await _repository
-            .GetAll(q=>q.Include(g=>g.UserGroups))
-            .Where(g=>g.UserGroups
-                .Any(ug=>ug.UserId==userId))
+
+    public Task<List<Group>> GetUserGroups(int userId) =>
+        _groups.GetAll(q => q.Include(g => g.UserGroups))
+            .Where(g => g.UserGroups.Any(ug => ug.UserId == userId))
+            .OrderBy(g => g.Name)
             .ToListAsync();
-        return groups;
+
+    public async Task Rename(int groupId, int actorId, string name)
+    {
+        var group = await Load(groupId);
+        group.Rename(actorId, name);
+        await _groups.SaveChanges();
+        await _notifier.GroupsChanged(MemberIds(group));
     }
 
-    public override async Task<Group> GetById(int id)
+    public async Task Delete(int groupId, int actorId)
     {
-        var group = await _repository
-            .GetAll(q=>q.Include(g=>g.UserGroups))
-            .FirstOrDefaultAsync(g=>g.Id == id);
-        return group ?? throw new NotFoundException("Group not found");
+        var group = await Load(groupId);
+        group.EnsureCanDelete(actorId);
+        var members = MemberIds(group);
+        _groups.Remove(group);   // chats, messages and read state are removed by cascade
+        await _groups.SaveChanges();
+        await _notifier.RemovedFromGroup(groupId, members);
     }
 
-    public async Task AddUserToGroup(int userId, int groupId,GroupRole role)
+    public async Task AddMember(int groupId, int actorId, int userId, GroupRole role)
     {
-       var groupToAddUserTo = await GetById(groupId);
-       var userToAdd = await _userService.GetById(userId);
-       groupToAddUserTo.AddUser(userToAdd.Id,role);
-       await _repository.SaveChanges();
+        if (await _users.GetById(userId) is null)
+            throw new NotFoundException("User not found");
+        if (!await _friends.AreFriends(actorId, userId))
+            throw new ForbiddenException("You can only add your friends to a group");
+
+        var group = await Load(groupId);
+        group.AddMember(actorId, userId, role);
+        await _groups.SaveChanges();
+        await _userChats.SyncUserChats(userId, groupId);
+
+        await _notifier.GroupsChanged([userId]);
+        await _notifier.GroupMembersChanged(groupId, MemberIds(group));
     }
 
-    public async Task RemoveUserFromGroup(int userId, int groupId)
+    public async Task RemoveMember(int groupId, int actorId, int targetId)
     {
-        var groupToRemoveUserFrom = await GetById(groupId);
-        var userToRemove = await _userService.GetById(userId);
-        groupToRemoveUserFrom.RemoveUser(userToRemove.Id);
-        await _repository.SaveChanges();
+        var group = await Load(groupId);
+        group.RemoveMember(actorId, targetId);
+        if (group.IsEmpty)
+        {
+            // The last member left – nothing is left to keep.
+            _groups.Remove(group);
+            await _groups.SaveChanges();
+        }
+        else
+        {
+            await _groups.SaveChanges();
+            await _userChats.SyncUserChats(targetId, groupId);   // drops their read state
+            await _notifier.GroupMembersChanged(groupId, MemberIds(group));
+        }
+        await _notifier.RemovedFromGroup(groupId, [targetId]);
     }
 
-    public async Task UpdateUserRoleInGroup(int userId, int groupId, GroupRole role)
+    public async Task ChangeRole(int groupId, int actorId, int targetId, GroupRole role)
     {
-      var groupToUpdate = await GetById(groupId);
-      groupToUpdate.SetUserRole(userId, role);
-      await _repository.SaveChanges();
+        var group = await Load(groupId);
+        group.ChangeRole(actorId, targetId, role);
+        await _groups.SaveChanges();
+        // Roles decide which chats are visible; an ownership transfer changes the actor's role too.
+        await _userChats.SyncUserChats(targetId, groupId);
+        await _userChats.SyncUserChats(actorId, groupId);
+        await _notifier.GroupMembersChanged(groupId, MemberIds(group));
     }
 
-    public async Task<GroupRole?> GetUserRoleInGroup(int userId, int groupId)
+    public async Task<GroupRole?> GetUserRole(int groupId, int actorId, int targetId)
     {
-        var groupToGet = await GetById(groupId);
-        return groupToGet.GetUserRole(userId);
+        await _access.RequireGroupRole(groupId, actorId);
+        return await _access.GetGroupRole(groupId, targetId);
     }
 
-    public async Task<IEnumerable<User>> GetUsersInGroup(int groupId)
+    public async Task<List<User>> GetMembers(int groupId, int actorId)
     {
-        var userGroups = _repository
-            .GetAll(q =>
-                q.Include(g => g.UserGroups)
-                    .ThenInclude(g => g.User)
-                    .ThenInclude(u=>u.Avatar))
-                .Where(g=>g.Id == groupId)
-            .SelectMany(g=>g.UserGroups)
-            .Select(g=>g.User)
-                .ToList();
-        return userGroups;
-    }
-
-    public async Task<bool> GroupHasNewMessages(int groupId,int userId)
-    {
-        var groupHasNewMessages =await _repository.GetAll()
+        await _access.RequireGroupRole(groupId, actorId);
+        return await _groups.GetAll()
             .Where(g => g.Id == groupId)
-            .SelectMany(g => g.Chats)
-            .SelectMany(c => c.UserChats)
-            .Where(uc => uc.UserId == userId)
-            .SelectMany(uc => uc.Chat.Messages
-                .Where(m => m.SentAt > uc.LastReadAt || uc.LastReadAt == null))
-            .AnyAsync();
-        return groupHasNewMessages;
+            .SelectMany(g => g.UserGroups)
+            .OrderByDescending(ug => ug.Role).ThenBy(ug => ug.User.UserName)
+            .Select(ug => ug.User)
+            .ToListAsync();
     }
-
 }

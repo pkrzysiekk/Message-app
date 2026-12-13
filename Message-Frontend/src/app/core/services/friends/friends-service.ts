@@ -1,3 +1,4 @@
+import { environment } from '../../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { FriendsInvitation } from '../../DTO/friendsInvitation';
@@ -9,7 +10,7 @@ import { User } from '../../models/user';
 })
 export class FriendsService {
   http = inject(HttpClient);
-  baseApiUrl = 'https://localhost:5000/api/friends';
+  baseApiUrl = `${environment.apiUrl}/friends`;
 
   getFriends() {
     return this.http.get<FriendsInvitation[]>(this.baseApiUrl + '/friends');

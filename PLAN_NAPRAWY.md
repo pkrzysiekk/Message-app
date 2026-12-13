@@ -4,6 +4,19 @@ Plan powstał na podstawie przeglądu kodu backendu (ASP.NET Core 10 + SignalR +
 
 Legenda priorytetów: 🔴 krytyczny · 🟠 wysoki · 🟡 średni · 🟢 niski · ✅ zrobione
 
+### ✅ Plan wdrożony (13.12.2026, gałąź `naprawa-i-konteneryzacja`)
+
+Wszystkie etapy 0–7 są zaimplementowane. Najważniejsze zmiany:
+- **Dostęp:** jeden `AccessService` sprawdza w bazie członkostwo i rolę dla każdej grupy, czatu i wiadomości (koniec z IDOR i z handlerami czytającymi body). Reguły ról są w encji `Group`.
+- **SignalR:** odbiorców każdego zdarzenia liczy serwer z bazy (`Clients.Users`). Klient nie wysyła już zdarzeń typu „Send…Event” i nie dołącza do grup. Doszły edycja na żywo, „pisze…” i status online.
+- **Model danych:** migracja `PlanFixes` przenosi treść wiadomości do `Message.Content` (dane zachowane). Do tego `SenderId` nullable („Deleted user”), poprawny FK `LastMessageId`, `AvatarVersion` zamiast przesyłania obrazka w JSON, limity nazw, unikalna para znajomych i naprawione daty grup.
+- **Auth:** walidacja issuer/audience, odświeżanie sesji, rate limiting i blokada konta po 5 błędnych hasłach, minimalna długość hasła 8 i unikalny e-mail. Publiczne DTO nie zawierają e-maila.
+- **Frontend:** adresy z `environment`, statyczny build bez SSR, stronicowanie po `beforeId`, awatary jako adresy URL z cache, usunięte martwe pliki i `console.log`.
+- **Docker:** `docker compose up --build` uruchamia Postgresa, API (healthcheck, klucze JWT jako secrets) i nginx z TLS na https://localhost:8443.
+- **CI:** `.github/workflows/ci.yml` buduje backend, frontend i obrazy. README ma instrukcje uruchomienia.
+
+Uwaga: po zmianie issuer/audience stare ciasteczka logowania są nieważne, trzeba zalogować się ponownie.
+
 ### Stan na 13.12.2026
 
 Zrobione do tej pory:

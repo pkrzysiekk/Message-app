@@ -42,7 +42,6 @@ export class Groups {
 
   selectFirstGroupFallback() {
     effect(() => {
-      console.log('group changed!');
       if (!this.selectedGroup() && this.groups().length > 0) this.onSelectedGroup(this.groups()[0]);
     });
   }
@@ -65,10 +64,6 @@ export class Groups {
   ngOnInit() {
     this.fetchGroups();
     this.messageService.startConnection();
-  }
-
-  ngOnDestroy() {
-    this.messageService.endConnection();
   }
 
   listenForGroupUpdates() {
@@ -119,7 +114,6 @@ export class Groups {
         this.createGroupModel.set({ groupName: '' });
         this.createGroupForm().reset();
         this.fetchGroups();
-        this.messageService.sendJoinGroupEvent(group.groupId!);
       },
     });
   }

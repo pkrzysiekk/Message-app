@@ -14,7 +14,7 @@
     <div class="px-6 pb-8">
       <div class="relative mx-auto -mt-16 w-fit">
         <img
-          [src]="(fetchedUser()?.avatar | imageParse) ?? 'pic_placeholder.png'"
+          [src]="fetchedUser() | avatarUrl"
           alt=""
           class="avatar size-32 ring-4 ring-ink-900"
         />

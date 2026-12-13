@@ -7,7 +7,7 @@
       <div class="group relative -mt-14 shrink-0">
         <img
           class="avatar size-28 ring-4 ring-ink-900"
-          [src]="(userService.localUser()?.avatar | imageParse) ?? 'pic_placeholder.png'"
+          [src]="userService.localUser() | avatarUrl"
           alt=""
         />
         <button
