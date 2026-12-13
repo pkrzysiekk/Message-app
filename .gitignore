@@ -76,6 +76,11 @@ $RECYCLE.BIN/
 *.key
 *.pem
 secrets.json
+.env
+certs/
+# Demo keys and certificate are committed on purpose (see README, "Demo secrets")
+!Message-Backend/Message-Backend/RSA/*.pem
+!Message-Backend/Message-Backend/backendCert.pfx
 
 ## Publish
 publish/
@@ -85,11 +90,13 @@ publish/
 Generated_Code/
 # Ignore all .dll files anywhere
 *.dll
-# Build output
 
+## Frontend
+node_modules/
+dist/
+.angular/
 
 # Libraries and packages
 [Ll]ib/
 [Pp]ackages/
 [Tt]ools/
-Message-Backend/Message-Backend/Migrations/MessageContextModelSnapshot.cs

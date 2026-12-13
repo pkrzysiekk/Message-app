@@ -1,10 +1,7 @@
+import { environment } from '../../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Chat } from './models/chat';
-import { Group } from '../group/models/group';
-import { Subject } from 'rxjs';
-import { GroupRole } from './models/groupRole';
-import { UserChat } from './models/userChat';
 import { UserService } from '../user/user-service';
 import { Message } from '../message/models/message';
 
@@ -17,18 +14,24 @@ export class ChatService {
   selectedChat = this._selectedChat.asReadonly();
   groupChats = signal<Chat[] | null>(null);
   http = inject(HttpClient);
-  baseApiUrl = 'https://localhost/api/chat';
-  //TODO: user doesn't get new msg notif via SignalR
+  baseApiUrl = `${environment.apiUrl}/chat`;
   get(id: number) {
     return this.http.get<Chat>(`${this.baseApiUrl}/${id}`);
   }
 
   create(chat: Chat) {
-    return this.http.post<Chat>(`${this.baseApiUrl}`, chat);
+    return this.http.post<Chat>(`${this.baseApiUrl}`, {
+      groupId: chat.groupId,
+      chatName: chat.chatName,
+      forRole: chat.forRole,
+    });
   }
 
   update(chat: Chat) {
-    return this.http.put(`${this.baseApiUrl}`, chat);
+    return this.http.put<Chat>(`${this.baseApiUrl}/${chat.id}`, {
+      chatName: chat.chatName,
+      forRole: chat.forRole,
+    });
   }
 
   remove(id: number) {
@@ -39,24 +42,16 @@ export class ChatService {
     return this.http.get<Chat[]>(`${this.baseApiUrl}/group/${groupId}`);
   }
 
-  getAllUserChats() {
-    return this.http.get<Chat[]>(`${this.baseApiUrl}/user-chats`);
-  }
-
   getAllUserChatsInGroup(groupId: number) {
     return this.http.get<Chat[]>(`${this.baseApiUrl}/${groupId}/chats`);
   }
 
+  /** Moves the read marker of the chat forward to this message. */
   updateUserChatInfo(lastMessageRead: Message) {
-    console.log('lastRead', lastMessageRead);
-    const userId = this.userService.localUser()?.id;
-    const userChat: UserChat = {
-      lastMessageId: lastMessageRead.messageId!,
-      lastReadAt: lastMessageRead.sentAt!,
+    return this.http.put(`${this.baseApiUrl}/user-chat-info`, {
       chatId: lastMessageRead.chatId,
-      userId: userId!,
-    };
-    return this.http.put(`${this.baseApiUrl}/user-chat-info`, userChat);
+      lastMessageId: lastMessageRead.messageId,
+    });
   }
 
   getUserNewMessagesCountByChat(chatId: number) {

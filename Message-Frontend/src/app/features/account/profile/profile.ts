@@ -1,15 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
 import { UserService } from '../../../core/services/user/user-service';
-import { ImageParsePipe } from '../../../shared/pipes/image-parse-pipe/image-parse-pipe';
+import { AvatarUrlPipe } from '../../../shared/pipes/avatar-url-pipe';
 import { form, Field, required, email } from '@angular/forms/signals';
 import { ChangePasswordRequest } from '../../../core/services/user/DTO/changePasswordRequest';
-import { error } from 'node:console';
+import { httpErrorMessage } from '../../../shared/utils/http-error-message';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 @Component({
   selector: 'app-profile',
-  imports: [ImageParsePipe, Field],
+  imports: [AvatarUrlPipe, Field],
   templateUrl: './profile.html',
   styleUrl: './profile.css',
 })
@@ -31,6 +31,7 @@ export class Profile {
   });
 
   requiredErrorMessage = 'Required';
+  readonly maxAvatarSizeBytes = 2 * 1024 * 1024;
   wrongEmailFormatMessage = 'Provide a correct e-mail';
 
   emailChangedSuccessfullyMessage = 'E-mail changed successfully!';
@@ -46,12 +47,15 @@ export class Profile {
   });
 
   showPasswordForm() {
-    this.showPasswordChange.set(true);
+    this.showPasswordChange.set(!this.showPasswordChange());
+    this.changePasswordModel.set({ oldPassword: '', newPassword: '' });
+    this.changePasswordForm().reset();
   }
 
   showEmailForm() {
-    this.showEmailChange.set(true);
-    console.log('set');
+    this.showEmailChange.set(!this.showEmailChange());
+    this.changeEmailModel.set({ email: '' });
+    this.changeEmailForm().reset();
   }
 
   onPasswordChange() {
@@ -68,8 +72,7 @@ export class Profile {
           this.snackBar.open(this.passwordChangedSuccessfullyMessage, 'Close', { duration: 5000 });
         },
         error: (err: HttpErrorResponse) => {
-          this.userErrorResult.set(err.error);
-          this.snackBar.open(err.error.error, 'Close', { duration: 5000 });
+          this.snackBar.open(httpErrorMessage(err), 'Close', { duration: 5000 });
         },
       });
   }
@@ -80,25 +83,36 @@ export class Profile {
     this.userService.changeEmail({ email: this.changeEmailModel().email }).subscribe({
       next: () => {
         this.snackBar.open(this.emailChangedSuccessfullyMessage, 'Close', { duration: 5000 });
-        this.userErrorResult.set(null);
         this.showEmailChange.set(false);
+        this.userService.refreshLocalUser();
       },
       error: (err: HttpErrorResponse) => {
-        this.snackBar.open('An error has occurred');
+        this.snackBar.open(httpErrorMessage(err), 'Close', { duration: 5000 });
       },
     });
   }
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
 
-    if (!input.files || input.files.length === 0) return;
-
-    const file = input.files[0];
+    if (!file.type.startsWith('image/')) {
+      this.snackBar.open('Please choose an image file.', 'Close', { duration: 5000 });
+      return;
+    }
+    if (file.size > this.maxAvatarSizeBytes) {
+      this.snackBar.open('Avatar is too large (max 2 MB).', 'Close', { duration: 5000 });
+      return;
+    }
 
     this.userService.changeAvatar(file).subscribe({
       next: () => {
         this.userService.refreshLocalUser();
+        this.snackBar.open('Avatar updated!', 'Close', { duration: 3000 });
       },
+      error: (err: HttpErrorResponse) =>
+        this.snackBar.open(httpErrorMessage(err), 'Close', { duration: 5000 }),
     });
   }
 }

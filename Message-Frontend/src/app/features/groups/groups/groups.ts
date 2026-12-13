@@ -1,4 +1,5 @@
 import { Component, effect, inject, signal } from '@angular/core';
+import { NgClass } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { GroupService } from '../../../core/services/group/group-service';
 import { Group } from '../../../core/services/group/models/group';
@@ -7,7 +8,8 @@ import { ClickedOutside } from '../../../shared/directives/clicked-outside/click
 import { form, required, Field } from '@angular/forms/signals';
 import { MessageService } from '../../../core/services/message/message-service';
 import { sign } from 'crypto';
-import { forkJoin, map, switchMap } from 'rxjs';
+import { forkJoin, map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChatService } from '../../../core/services/chat/chat-service';
 import { AudioService } from '../../../core/services/audio/audio-service';
 
@@ -15,7 +17,7 @@ import { AudioService } from '../../../core/services/audio/audio-service';
   selector: 'app-groups',
   templateUrl: './groups.html',
   styleUrl: './groups.css',
-  imports: [GroupView, Field],
+  imports: [GroupView, Field, NgClass],
 })
 export class Groups {
   groupService = inject(GroupService);
@@ -41,7 +43,6 @@ export class Groups {
 
   selectFirstGroupFallback() {
     effect(() => {
-      console.log('group changed!');
       if (!this.selectedGroup() && this.groups().length > 0) this.onSelectedGroup(this.groups()[0]);
     });
   }
@@ -52,8 +53,9 @@ export class Groups {
       const selectedChat = this.chatService.selectedChat();
       if (!selectedGroup) return;
       this.groups.update((list) => {
-        const newList = [...list];
         const index = list.findIndex((g) => g.groupId == selectedGroup.groupId);
+        if (index < 0) return list;
+        const newList = [...list];
         newList.splice(index, 1, selectedGroup);
         return newList;
       });
@@ -65,12 +67,8 @@ export class Groups {
     this.messageService.startConnection();
   }
 
-  ngOnDestroy() {
-    this.messageService.endConnection();
-  }
-
   listenForGroupUpdates() {
-    this.messageService.refreshGroups$.subscribe({
+    this.messageService.refreshGroups$.pipe(takeUntilDestroyed()).subscribe({
       next: () => {
         this.fetchGroups();
       },
@@ -85,6 +83,7 @@ export class Groups {
       .getUserGroups()
       .pipe(
         switchMap((groups) => {
+          if (!groups.length) return of([] as Group[]);
           return forkJoin(
             groups.map((g) =>
               this.groupService
@@ -113,8 +112,9 @@ export class Groups {
     this.groupService.createGroup(this.createGroupModel().groupName).subscribe({
       next: (group: Group) => {
         this.showCreateForm.set(false);
+        this.createGroupModel.set({ groupName: '' });
+        this.createGroupForm().reset();
         this.fetchGroups();
-        this.messageService.sendJoinGroupEvent(group.groupId!);
       },
     });
   }

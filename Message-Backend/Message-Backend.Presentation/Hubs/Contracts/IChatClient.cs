@@ -1,18 +1,17 @@
 using Message_Backend.Application.Models.DTOs;
-using Message_Backend.Application.Models.HubRequests;
 
 namespace Message_Backend.Presentation.Hubs.Contracts;
 
+/// <summary>Events the server pushes to clients.</summary>
 public interface IChatClient
 {
-    Task ReceiveMessage(MessageDto message,int groupId);
+    Task ReceiveMessage(MessageDto message, int groupId);
+    Task ReceiveMessageEditedEvent(MessageDto message);
     Task ReceiveMessageRemovedEvent(MessageDto message);
-    Task ReceiveAddToGroupEvent(int groupId);
-    Task ReceiveAddToChatEvent(int chatId);
+    Task ReceiveGroupsChanged();
     Task ReceiveRemovedFromGroupEvent(int groupId);
-    Task ReceiveGroupRoleChangedEvent(int groupId);
-    Task ReceiveConnectionStateChanged();
-    Task ReceiveChatDeletedEvent(int groupId);
-    Task SendUserIsTypingEvent(int chatId);
-    Task ReceiveUserIsTypingEvent(string username);
+    Task ReceiveGroupMembersChanged(int groupId);
+    Task ReceiveChatsChanged(int groupId);
+    Task ReceiveUserIsTypingEvent(int chatId, string username);
+    Task ReceivePresenceChanged(int userId, bool isOnline);
 }

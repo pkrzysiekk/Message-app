@@ -1,56 +1,52 @@
-<div class="pop-up-bg h-screen w-screen">
-  <div class="pop-up-body">
-    <h1 class="text-center">Group Settings - {{ selectedGroup()?.groupName }}</h1>
+<div class="modal-backdrop">
+  <div class="modal">
+    <button type="button" class="modal-close" (click)="onModalClose()" title="Close"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg></button>
     <div>
-      <span class="m-1 p-1">Group Members</span>
-      <ul class="m-2 max-h-100 overflow-y-auto">
+      <p class="section-title">Group settings</p>
+      <h2 class="modal-title mt-1">{{ selectedGroup()?.groupName }}</h2>
+    </div>
+    <div>
+      <p class="label">Members · {{ groupMembers()?.length ?? 0 }}</p>
+      <ul class="-mx-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto">
         @for (member of groupMembers(); track member.id) {
-          <li
-            class="m-0.5 flex cursor-pointer items-center p-1 hover:backdrop-brightness-50"
-            (click)="onSelectedUser(member)"
-          >
-            <img [src]="member.avatar | imageParse" class="aspect-square w-15 rounded-full" />
-            <span class="ml-5 text-xl">{{ member.username }}</span>
+          <li class="list-row px-2" (click)="onSelectedUser(member)">
+            <img [src]="member | avatarUrl" class="avatar size-9" alt="" />
+            <span class="flex-1 truncate text-fg">{{ member.username }}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-4 text-faint">
+              <path fill-rule="evenodd" d="M8.22 5.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L11.94 10 8.22 6.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+            </svg>
           </li>
         }
       </ul>
     </div>
-    @if (showMemberDetailsModal()) {
-      <app-member-details
-        [selectedUser]="selectedUser()"
-        [closeModal]="toggleMemberDetailsModal"
-        [selectedGroup]="selectedGroup()"
-      ></app-member-details>
-    }
-    <span class="close-pop-up-btn" (click)="onModalClose()"> ✕ </span>
     @if (groupService.selectedUserGroupRole() == 2) {
-      <button
-        class="submit-btn bg-(--burgundy) text-amber-50 transition-all hover:bg-red-500"
-        (click)="onGroupDelete()"
-      >
-        Delete Group
-      </button>
-      @if (showConfirmModal()) {
-        <div class="pop-up-bg">
-          <div class="pop-up-body">
-            <span class="close-pop-up-btn" (click)="onGroupDelete()"> ✕ </span>
-            <div class="flex">
-              <span class="w-full text-center text-lg"
-                >Do you really want to DELETE this group?</span
-              >
-            </div>
-            <div class="flex items-center justify-center gap-20 text-lg">
-              <button
-                class="submit-btn bg-(--burgundy) text-amber-50 transition-all hover:bg-red-600"
-                (click)="onGroupDeleteConfirm()"
-              >
-                Delete
-              </button>
-              <button class="submit-btn" (click)="onGroupDelete()">Close</button>
-            </div>
-          </div>
-        </div>
-      }
+      <div class="rounded-xl border border-danger/25 bg-danger/5 p-4">
+        <p class="text-sm font-semibold">Danger zone</p>
+        <p class="mt-1 text-xs text-muted">Deleting the group removes all chats and messages.</p>
+        <button type="button" class="btn btn-danger btn-sm mt-3" (click)="onGroupDelete()">Delete group</button>
+      </div>
     }
   </div>
+  @if (showMemberDetailsModal()) {
+    <app-member-details
+      [selectedUser]="selectedUser()"
+      [closeModal]="toggleMemberDetailsModal"
+      [selectedGroup]="selectedGroup()"
+    ></app-member-details>
+  }
+  @if (showConfirmModal()) {
+    <div class="modal-backdrop">
+      <div class="modal max-w-sm">
+        <button type="button" class="modal-close" (click)="onGroupDelete()" title="Close"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg></button>
+        <div>
+          <h2 class="modal-title">Delete {{ selectedGroup()?.groupName }}?</h2>
+          <p class="mt-1 text-sm text-muted">This can't be undone.</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="onGroupDelete()">Cancel</button>
+          <button type="button" class="btn btn-danger" (click)="onGroupDeleteConfirm()">Delete group</button>
+        </div>
+      </div>
+    </div>
+  }
 </div>

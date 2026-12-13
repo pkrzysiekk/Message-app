@@ -3,18 +3,16 @@ using Message_Backend.Domain.Models.Enums;
 
 namespace Message_Backend.Application.Interfaces.Services;
 
-public interface IFriendsService :IBaseService<Friends,int>
+public interface IFriendsService
 {
-    public Task SendInvite(int userId,int friendId);
-    public Task Update(Friends friends);
-    public Task<Friends> GetFriendsInvitesByUserIds(int userId, int friendId);
-    public Task AcceptInvite(int recipientId, int senderId);
-    public Task DeclineInvite(int recipientId, int senderId);
-    public Task RemoveFriend(int userId, int friendId);
-    public Task<FriendInvitationStatus?> GetFriendsStatus(int userId, int friendId);
- 
-    public Task<List<Friends>> GetAllUserFriends(int userId);
-    public Task<List<Friends>> GetAllUserPendingInvites(int userId);
-    public Task<IEnumerable<User>> GetUsersFromFriends(int userId);
-
+    Task SendInvite(int userId, int friendId);
+    Task<Friends> GetRelation(int userId, int friendId);
+    Task AcceptInvite(int recipientId, int senderId);
+    Task DeclineInvite(int recipientId, int senderId);
+    Task RemoveFriend(int userId, int friendId);
+    Task<FriendInvitationStatus?> GetFriendsStatus(int userId, int friendId);
+    Task<bool> AreFriends(int userId, int otherUserId);
+    Task<List<Friends>> GetAllUserFriends(int userId);
+    Task<List<Friends>> GetAllUserPendingInvites(int userId);
+    Task<List<User>> GetUsersFromFriends(int userId);
 }

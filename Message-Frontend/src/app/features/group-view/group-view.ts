@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import {
   Component,
   computed,
@@ -21,15 +22,15 @@ import { Friends } from '../friends/friends/friends';
 import { FriendsInvitation } from '../../core/DTO/friendsInvitation';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { User } from '../../core/models/user';
-import { forkJoin, map, switchMap, take } from 'rxjs';
-import { ImageParsePipe } from '../../shared/pipes/image-parse-pipe/image-parse-pipe';
+import { forkJoin, map, of, switchMap, take } from 'rxjs';
+import { AvatarUrlPipe } from '../../shared/pipes/avatar-url-pipe';
 import { GroupService } from '../../core/services/group/group-service';
 import { GroupOptions } from './group-options/group-options';
 import { error } from 'console';
 
 @Component({
   selector: 'app-group',
-  imports: [Field, ChatComponent, ImageParsePipe, GroupOptions],
+  imports: [Field, ChatComponent, AvatarUrlPipe, GroupOptions, NgClass],
   templateUrl: './group.html',
   styleUrl: './group.css',
 })
@@ -52,20 +53,21 @@ export class GroupView {
   showInvitePeopleForm = signal<boolean>(false);
   fetchedFriends = signal<User[]>([]);
   showGroupOptions = signal<boolean>(false);
+  showChatList = signal<boolean>(true);
 
   searchTerm = signal<string>('');
   invitedIds = signal<Set<number>>(new Set());
 
   filteredFriends = computed<User[]>(() => {
-    const term = this.searchTerm();
+    const term = this.searchTerm().trim().toLowerCase();
     return this.fetchedFriends().filter(
-      (f) => f.username.startsWith(term) && !this.groupMembers().find((u) => u.id == f.id),
+      (f) =>
+        f.username.toLowerCase().includes(term) && !this.groupMembers().find((u) => u.id == f.id),
     );
   });
 
   onSearch(event: any) {
     const value = event.target.value as string;
-    console.log(value);
     this.searchTerm.set(value);
   }
 
@@ -78,7 +80,6 @@ export class GroupView {
           .subscribe({
             next: (messageCount) => {
               c.newMessageCount = messageCount;
-              console.log('updated chat', c);
             },
           });
       });
@@ -119,12 +120,11 @@ export class GroupView {
   }
 
   listenForChatUpdates() {
-    this.messageService.refreshChat$.subscribe({
+    this.messageService.refreshChat$.pipe(takeUntilDestroyed()).subscribe({
       next: () => {
         this.refreshSignal.update((v) => v + 1);
       },
       error: () => {
-        console.log('err');
         this.chatService.setSelectedChat(null);
         this.selectedGroup.set(null);
       },
@@ -161,7 +161,7 @@ export class GroupView {
         .getAllUserChatsInGroup(group.groupId!)
         .pipe(
           switchMap((chats) =>
-            forkJoin(
+            !chats.length ? of([] as Chat[]) : forkJoin(
               chats.map((c) =>
                 this.chatService.getUserNewMessagesCountByChat(c.id!).pipe(
                   map((count) => ({
@@ -176,7 +176,9 @@ export class GroupView {
         .subscribe({
           next: (updatedChats) => {
             this.groupChats.set(updatedChats);
-            if (this.groupChats()?.some((c) => c.id != this.selectedChat()?.id))
+            // Close the open chat only if it no longer exists (deleted or access lost).
+            const openId = this.selectedChat()?.id;
+            if (openId != null && !updatedChats.some((c) => c.id == openId))
               this.chatService.setSelectedChat(null);
           },
           error: () => {
@@ -211,21 +213,18 @@ export class GroupView {
 
   refreshGroupMembersAfterInvite() {
     effect(() => {
-      const invitedIds = this.invitedIds();
-      this.groupService.getUsersInGroup(this.selectedGroup()?.groupId!).subscribe({
-        next: (users) => {
-          this.groupMembers.set(users);
-        },
-        error: () => {
-          this.selectedGroup.set(null);
-        },
+      this.invitedIds();
+      this.groupService.membersVersion();
+      const groupId = this.selectedGroup()?.groupId;
+      if (groupId == null) return;
+      this.groupService.getUsersInGroup(groupId).subscribe({
+        next: (users) => this.groupMembers.set(users),
       });
     });
   }
 
   onChatCreate() {
     if (this.createChatForm().invalid()) return;
-    console.log('Role', this.createChatModel().ForRole);
     this.chatService
       .create({
         chatName: this.createChatModel().chatName,
@@ -235,26 +234,30 @@ export class GroupView {
       .subscribe({
         next: (chat: Chat) => {
           this.showCreateChatForm.set(false);
+          this.createChatModel.set({ chatName: '', ForRole: '' });
+          this.createChatForm().reset();
           this.refreshChats();
-          this.messageService.sendJoinChatEvent(this.selectedGroup()?.groupId!, chat.id!);
         },
       });
   }
 
+  /** Phone layout: leave the group and show the group list again. */
+  backToGroups() {
+    this.chatService.setSelectedChat(null);
+    this.groupService.selectedGroup.set(null);
+  }
+
   onChatSelect(chat: Chat) {
-    chat.newMessageCount = 0;
-    this.chatService.setSelectedChat(chat);
+    const read = { ...chat, newMessageCount: 0 };
+    this.groupChats.update((list) => list?.map((c) => (c.id === chat.id ? read : c)) ?? null);
+    this.chatService.setSelectedChat(read);
     this.checkIfAllMessagesRead();
   }
 
   checkIfAllMessagesRead() {
-    const allChatsRead = this.groupChats()?.every((c) => c.newMessageCount == 0);
+    const allChatsRead = this.groupChats()?.every((c) => !c.newMessageCount);
     if (allChatsRead)
-      this.groupService.selectedGroup.update((g) => {
-        const updatedGroup = g;
-        updatedGroup!.hasNewMessages = false;
-        return updatedGroup;
-      });
+      this.groupService.selectedGroup.update((g) => (g ? { ...g, hasNewMessages: false } : g));
   }
 
   getFriendsToAdd() {
@@ -264,12 +267,12 @@ export class GroupView {
       .subscribe({
         next: (friends) => {
           this.fetchedFriends.set(friends);
-          console.log(friends);
         },
       });
   }
 
   onInviteButtonClick() {
+    this.searchTerm.set('');
     this.showInvitePeopleForm.set(!this.showInvitePeopleForm());
     this.getFriendsToAdd();
   }
@@ -288,7 +291,6 @@ export class GroupView {
             next.add(userId);
             return next;
           });
-          this.messageService.sendJoinGroupEvent(this.selectedGroup()?.groupId!);
         },
       });
   }
@@ -296,4 +298,8 @@ export class GroupView {
   showGroupSettings = () => {
     this.showGroupOptions.set(!this.showGroupOptions());
   };
+
+  onChatListToggle() {
+    this.showChatList.set(!this.showChatList());
+  }
 }

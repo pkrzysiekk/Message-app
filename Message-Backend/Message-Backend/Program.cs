@@ -1,4 +1,4 @@
-using System.Text;
+using System.Threading.RateLimiting;
 using Message_Backend.Application.Helpers;
 using Message_Backend.Application.Interfaces;
 using Message_Backend.Application.Interfaces.Repository;
@@ -6,183 +6,222 @@ using Message_Backend.Application.Interfaces.Services;
 using Message_Backend.Application.Services;
 using Message_Backend.Domain.Entities;
 using Message_Backend.Domain.Exceptions;
+using Message_Backend.Domain.Models.RSA;
 using Message_Backend.Infrastructure.Data;
 using Message_Backend.Infrastructure.Repository;
-using Message_Backend.Presentation.AuthHandlers;
-using Message_Backend.Presentation.AuthRequirements;
+using Message_Backend.Presentation.Controllers;
+using Message_Backend.Presentation.Helpers;
 using Message_Backend.Presentation.Hubs;
+using Message_Backend.Presentation.Realtime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
+
+// `dotnet Message-Backend.dll --healthcheck` is used by the Docker HEALTHCHECK
+// (the runtime image has no curl/wget).
+if (args.Contains("--healthcheck"))
+    return await HealthProbe.Run();
 
 var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
 
-// Add services to the container.
-builder.Services.AddScoped(typeof(IRepository<,>),typeof(Repository<,>));
-builder.Services.AddScoped(typeof(IBaseService<,>),typeof(BaseService<,>));
+// ---------- Application services ----------
+builder.Services.AddScoped(typeof(IRepository<,>), typeof(Repository<,>));
 builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IChatService, ChatService>();
-builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IFriendsService, FriendsService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
-builder.Services.AddScoped<IMessageAuthorizationService, MessageAuthorizationService>();
 builder.Services.AddScoped<IUserChatService, UserChatService>();
-//Add authorization Services
-builder.Services.AddScoped<IAuthorizationHandler,SameUserHandler>();
-builder.Services.AddScoped<IAuthorizationHandler,RequireAdminOrOwnerRoleHandler>();
-builder.Services.AddScoped<IAuthorizationHandler,GroupMemberRequirementHandler>();
-builder.Services.AddScoped<IAuthorizationHandler, UserCreatesGroupForThemselvesHandler>();
-builder.Services.AddScoped<IAuthorizationHandler, UserHasRequiredRoleInGroupHandler>();
-builder.Services.AddScoped<IAuthorizationHandler, CanCreateChatWithProvidedRoleHandler>();
-builder.Services.AddScoped<IAuthorizationHandler,UserIsSenderHandler>();
-builder.Services.AddScoped<IAuthorizationHandler, UserHasRequiredChatRoleHandler>();
-builder.Services.AddScoped<IAuthorizationHandler, UserCanDeleteMessageHandler>();
-builder.Services.AddScoped<IAuthorizationHandler,CanReadMessageHandler>();
+builder.Services.AddScoped<IRealtimeNotifier, SignalRNotifier>();
+builder.Services.AddSingleton<PresenceTracker>();
+builder.Services.AddSingleton<AuthCookie>();
 
+builder.Services.Configure<JwtOptions>(config.GetSection(JwtOptions.SectionName));
+builder.Services.AddSingleton<JwtKeyProvider>();
+
+// ---------- SignalR ----------
 builder.Services.AddSignalR(o =>
 {
-    o.EnableDetailedErrors = true;
-    o.MaximumReceiveMessageSize = 5000000;
+    o.EnableDetailedErrors = builder.Environment.IsDevelopment();
+    o.MaximumReceiveMessageSize = 5_000_000;   // images (max 3.5 MB) travel as base64
+    o.AddFilter<DomainExceptionHubFilter>();
 });
-builder.Services.AddCors(options =>
-{
-    options.AddDefaultPolicy(
-        builder =>
-        {
-            builder.WithOrigins("https://localhost:4200","http://localhost:3000")
-                .AllowAnyHeader()
-                .WithMethods("GET", "POST","DELETE","PUT")
-                .AllowCredentials();
-        });
-});
+
+// ---------- CORS (only needed when the frontend runs on another origin, e.g. ng serve) ----------
+var corsOrigins = config.GetSection("Cors:Origins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(corsOrigins)
+    .AllowAnyHeader()
+    .WithMethods("GET", "POST", "DELETE", "PUT")
+    .AllowCredentials()));
+
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.ReferenceHandler 
-            = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
-    });
+        options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles);
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    var securityScheme = new OpenApiSecurityScheme
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "JWT Authentication",
         Description = "Enter your JWT token in this field",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
-        BearerFormat = "JWT"
-    };
-
-    c.AddSecurityDefinition("Bearer", securityScheme);
-
-    var securityRequirement = new OpenApiSecurityRequirement
+        BearerFormat = "JWT",
+    });
+    c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
     {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            new string[] {}
-        }
-    };
-
-    c.AddSecurityRequirement(securityRequirement);
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+    });
     c.AddSignalRSwaggerGen();
 });
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-builder.Services.AddDbContextPool<MessageContext>(opt =>
-    opt.
-        UseNpgsql(builder
-            .Configuration
-            .GetConnectionString("MessageDb"), sqlBuilder =>
-        {
-            sqlBuilder.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
-            sqlBuilder.MigrationsAssembly("Message-Backend");
-        }));
+
+// ---------- Database ----------
+builder.Services.AddDbContextPool<MessageContext>(opt => opt.UseNpgsql(
+    config.GetConnectionString("MessageDb"),
+    sql =>
+    {
+        sql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
+        sql.MigrationsAssembly("Message-Backend");
+    }));
 
 builder.Services.AddIdentityCore<User>(options =>
     {
-        var allowedCharacters="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ąĄćĆęĘłŁńŃóÓśŚźŹżŻ";
-        options.Password.RequiredLength = 6;
+        options.Password.RequiredLength = 8;
         options.Password.RequireNonAlphanumeric = false;
         options.Password.RequireUppercase = false;
-        options.User.AllowedUserNameCharacters = allowedCharacters;
+        options.User.AllowedUserNameCharacters =
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ąĄćĆęĘłŁńŃóÓśŚźŹżŻ";
+        options.User.RequireUniqueEmail = true;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     })
-    .AddEntityFrameworkStores<MessageContext>()
-    .AddSignInManager();               
+    .AddEntityFrameworkStores<MessageContext>();
 
-
+// ---------- Authentication ----------
 builder.Services
-    .AddAuthentication(x =>
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<JwtKeyProvider>((options, keys) =>
     {
-        x.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-        x.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    })
-    .AddJwtBearer(x =>
-    {
-        x.RequireHttpsMetadata = false;
-        x.SaveToken = true; x.Events = new JwtBearerEvents
+        options.TokenValidationParameters = new TokenValidationParameters
         {
+            IssuerSigningKey = keys.ValidationKey,
+            ValidateIssuer = true,
+            ValidIssuer = keys.Options.Issuer,
+            ValidateAudience = true,
+            ValidAudience = keys.Options.Audience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+        };
+        options.Events = new JwtBearerEvents
+        {
+            // The token lives in an HttpOnly cookie, not in the Authorization header.
             OnMessageReceived = context =>
             {
-                // Pobieramy token z HttpOnly cookie
-                if (context.Request.Cookies.ContainsKey("token"))
-                    context.Token = context.Request.Cookies["token"];
+                if (context.Request.Cookies.TryGetValue(AuthCookie.Name, out var token))
+                    context.Token = token;
                 return Task.CompletedTask;
-            }
-        };
-        x.TokenValidationParameters = new TokenValidationParameters
-        {
-            IssuerSigningKey = new RsaSecurityKey(RsaHelper.PublicKey),
-            ValidateIssuer = false,
-            ValidateAudience = false
+            },
+            // Sliding session: when less than half of the lifetime is left, issue a fresh cookie.
+            OnTokenValidated = context =>
+            {
+                if (context.Request.Path.StartsWithSegments("/ChatHub")) return Task.CompletedTask;
+                var lifetime = TimeSpan.FromMinutes(keys.Options.MinutesBeforeExpiry);
+                if (context.SecurityToken.ValidTo - DateTime.UtcNow > lifetime / 2) return Task.CompletedTask;
+
+                var services = context.HttpContext.RequestServices;
+                var principal = context.Principal!;
+                var (token, expiresAt) = services.GetRequiredService<IAuthService>()
+                    .GenerateToken(principal.GetUserId(), principal.GetUserName());
+                services.GetRequiredService<AuthCookie>().Set(context.Response, token, expiresAt);
+                return Task.CompletedTask;
+            },
         };
     });
+builder.Services.AddAuthorization();
 
-builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("SameUser", policy => policy.Requirements
-        .Add(new SameUserRequirement()))
-    .AddPolicy("RequireAdminRoleInGroup", policy => policy.Requirements
-        .Add(new AdminRoleRequirement()))
-    .AddPolicy("GroupMember", policy =>
-        policy.Requirements.Add(new GroupMemberRequirement()))
-    .AddPolicy("UserCreatesGroupForThemselves", policy =>
-        policy.Requirements.Add(new UserCreatesGroupForThemselves()))
-    .AddPolicy("UserHasRequiredRoleInGroup", policy =>
-        policy.Requirements.Add(new UserHasRequiredRoleInGroup()))
-    .AddPolicy("CanCreateChatWithProvidedRole", policy =>
-        policy.Requirements.Add(new CanCreateChatWithProvidedRole()))
-    .AddPolicy("UserIsSender", policy =>
-        policy.Requirements.Add(new UserIsSender()))
-    .AddPolicy("UserHasRequiredChatRole", policy =>
-        policy.Requirements.Add(new UserHasRequiredChatRole()))
-    .AddPolicy("UserCanDelete", policy =>
-        policy.Requirements.Add(new UserCanDeleteMessage()))
-    .AddPolicy("CanReadMessage", policy =>
-        policy.Requirements.Add(new CanReadMessage()));
+// ---------- Rate limiting for login/register ----------
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, token) =>
+        new ValueTask(context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Too many attempts. Please wait a minute and try again." }, token));
+    options.AddPolicy(RateLimitPolicies.Auth, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+
+// ---------- Reverse proxy (Docker: nginx terminates TLS) ----------
+var behindProxy = config.GetValue<bool>("ReverseProxy:Enabled");
+if (behindProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        // The API is only reachable inside the Docker network, from the nginx container.
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+}
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var messageContext = scope.ServiceProvider.GetRequiredService<MessageContext>();
-    messageContext.Database.Migrate();
+    var context = scope.ServiceProvider.GetRequiredService<MessageContext>();
+    await context.Database.MigrateAsync();
+    // Nobody is connected right after a (re)start.
+    await scope.ServiceProvider.GetRequiredService<IUserService>().ResetPresence();
 }
-app.MapHub<ChatHub>("/ChatHub");
-// Configure the HTTP request pipeline.
+
+if (behindProxy)
+    app.UseForwardedHeaders();
+
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    var status = exception switch
+    {
+        NotFoundException or UserNotInGroupException => StatusCodes.Status404NotFound,
+        ForbiddenException => StatusCodes.Status403Forbidden,
+        AuthenticationFailedException => StatusCodes.Status401Unauthorized,
+        EntityAlreadyExistsException or UserAlreadyInGroupException => StatusCodes.Status409Conflict,
+        InviteNotValidException or InvalidRequestException or EntityAlreadyDeleted => StatusCodes.Status400BadRequest,
+        BadHttpRequestException bad => bad.StatusCode,
+        _ => StatusCodes.Status500InternalServerError,
+    };
+    string message;
+    if (status == StatusCodes.Status500InternalServerError)
+    {
+        app.Logger.LogError(exception, "Unhandled exception for {Method} {Path}", context.Request.Method, context.Request.Path);
+        message = "Something went wrong on the server. Please try again later.";
+    }
+    else
+        message = exception?.Message ?? "Request failed";
+
+    context.Response.StatusCode = status;
+    await context.Response.WriteAsJsonAsync(new { error = message });
+}));
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -190,32 +229,41 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-//Define Error handling middleware
-app.UseExceptionHandler(errorApp =>
-{
-    errorApp.Run(async context =>
-    {
-        context.Response.ContentType = "application/json";
-
-        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
-        context.Response.StatusCode = exception switch
-        {
-            NotFoundException => StatusCodes.Status404NotFound,
-            UserManagerException => StatusCodes.Status403Forbidden,
-            EntityAlreadyExistsException or UserAlreadyInGroupException => StatusCodes.Status409Conflict,
-            UserNotInGroupException => StatusCodes.Status406NotAcceptable,
-            InviteNotValidException => StatusCodes.Status400BadRequest,
-            _ => StatusCodes.Status500InternalServerError,
-        };
-        await context.Response.WriteAsJsonAsync(new{error=exception?.Message});
-
-    });
-});
-app.UseHttpsRedirection();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<ChatHub>("/ChatHub", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHealthChecks("/health");
 
 app.Run();
+return 0;
+
+/// <summary>Healthy when the database answers.</summary>
+internal sealed class DatabaseHealthCheck(MessageContext context) : IHealthCheck
+{
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext _, CancellationToken token = default) =>
+        await context.Database.CanConnectAsync(token)
+            ? HealthCheckResult.Healthy()
+            : HealthCheckResult.Unhealthy("Database is not reachable");
+}
+
+internal static class HealthProbe
+{
+    public static async Task<int> Run()
+    {
+        var port = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS")?.Split(';')[0] ?? "8080";
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            var response = await client.GetAsync($"http://localhost:{port}/health");
+            return response.IsSuccessStatusCode ? 0 : 1;
+        }
+        catch
+        {
+            return 1;
+        }
+    }
+}

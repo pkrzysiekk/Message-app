@@ -1,75 +1,75 @@
-<div class="flex min-h-screen w-screen items-center justify-center">
-  <div class="auth-container">
-    <div class="flex flex-col items-center justify-center py-10">
-      <div class="auth-header-message">
-        <span class="text-6xl">Well Met!</span>
-        <span class="text-2xl">Create an account</span>
-      </div>
-      <div class="grid min-w-full grid-cols-1 justify-items-center">
-        <input
-          type="text"
-          placeholder="Username"
-          class="auth-input"
-          [field]="registerForm.username"
-        />
-        @if (registerForm.username().invalid() && registerForm.username().touched()) {
-          <div class="auth-errors">
-            @for (error of registerForm.username().errors(); track error) {
-              <p>{{ error.message }}</p>
-            }
-          </div>
-        }
-        <input
-          type="password"
-          placeholder="Password"
-          class="auth-input"
-          [field]="registerForm.password"
-        />
-        @if (registerForm.password().invalid() && registerForm.password().touched()) {
-          <div class="auth-errors">
-            @for (error of registerForm.password().errors(); track error) {
-              <p>{{ error.message }}</p>
-            }
-          </div>
-        }
-        <input
-          type="password"
-          placeholder="Confirm Password"
-          class="auth-input"
-          [field]="registerForm.confirmPassword"
-        />
-        @if (registerForm.confirmPassword().invalid() && registerForm.confirmPassword().touched()) {
-          <div class="auth-errors">
-            @for (error of registerForm.confirmPassword().errors(); track error) {
-              <p>{{ error.message }}</p>
-            }
-          </div>
-        }
-        <input type="email" placeholder="E-mail" class="auth-input" [field]="registerForm.email" />
-        @if (registerForm.email().invalid() && registerForm.email().touched()) {
-          <div class="auth-errors">
-            @for (error of registerForm.email().errors(); track error) {
-              <p>{{ error.message }}</p>
-            }
-          </div>
-        }
-        @if (registerError()) {
-          <div class="auth-errors">
-            <p>{{ registerError()?.error }}</p>
-          </div>
-        }
-        <button
-          type="button"
-          class="auth-button w-4/5"
-          [class.cursor-progress]="isLoading()"
-          (click)="onRegister()"
-        >
-          Register
-        </button>
-        <a [routerLink]="['/auth/login']" class="mt-2 w-2/3 text-start dark:text-white"
-          >Have an account? Log in here!</a
-        >
-      </div>
-    </div>
+<div class="panel my-8 w-full max-w-md animate-pop-in p-8 sm:p-10">
+  <div class="mb-8 flex flex-col items-center text-center">
+    <span class="mb-5 flex size-14 items-center justify-center rounded-2xl bg-linear-to-br from-azure to-mint shadow-(--shadow-glow)">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white" class="size-7">
+        <path d="M4.913 2.658c2.075-.27 4.19-.408 6.337-.408 2.147 0 4.262.139 6.337.408 1.922.25 3.291 1.861 3.405 3.727a4.403 4.403 0 0 0-1.032-.211 50.89 50.89 0 0 0-8.42 0c-2.358.196-4.04 2.19-4.04 4.434v4.286a4.47 4.47 0 0 0 2.433 3.984L7.28 21.53A.75.75 0 0 1 6 21v-4.03a48.527 48.527 0 0 1-1.087-.128C2.905 16.58 1.5 14.833 1.5 12.862V6.638c0-1.97 1.405-3.718 3.413-3.979Z" />
+        <path d="M15.75 7.5c-1.376 0-2.739.057-4.086.169C10.124 7.797 9 9.103 9 10.609v4.285c0 1.507 1.128 2.814 2.67 2.94 1.243.102 2.5.157 3.768.165l2.782 2.781a.75.75 0 0 0 1.28-.53v-2.39l.33-.026c1.542-.125 2.67-1.433 2.67-2.94v-4.286c0-1.505-1.125-2.811-2.664-2.94A49.392 49.392 0 0 0 15.75 7.5Z" />
+      </svg>
+    </span>
+    <h1 class="text-2xl font-bold tracking-tight">Well met!</h1>
+    <p class="mt-1 text-sm text-muted">Create an account to start chatting</p>
   </div>
+
+  <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); onRegister()">
+    <div>
+      <label class="label">Username</label>
+      <input type="text" placeholder="Pick a username" class="input input-lg" autocomplete="username" [field]="registerForm.username" />
+      @if (registerForm.username().invalid() && registerForm.username().touched()) {
+        <div class="field-error">
+          @for (error of registerForm.username().errors(); track error) {
+            <p>{{ error.message }}</p>
+          }
+        </div>
+      }
+    </div>
+    <div>
+      <label class="label">E-mail</label>
+      <input type="email" placeholder="you@example.com" class="input input-lg" autocomplete="email" [field]="registerForm.email" />
+      @if (registerForm.email().invalid() && registerForm.email().touched()) {
+        <div class="field-error">
+          @for (error of registerForm.email().errors(); track error) {
+            <p>{{ error.message }}</p>
+          }
+        </div>
+      }
+    </div>
+    <div>
+      <label class="label">Password</label>
+      <input type="password" placeholder="••••••••" class="input input-lg" autocomplete="new-password" [field]="registerForm.password" />
+      @if (registerForm.password().invalid() && registerForm.password().touched()) {
+        <div class="field-error">
+          @for (error of registerForm.password().errors(); track error) {
+            <p>{{ error.message }}</p>
+          }
+        </div>
+      }
+    </div>
+    <div>
+      <label class="label">Confirm password</label>
+      <input type="password" placeholder="••••••••" class="input input-lg" autocomplete="new-password" [field]="registerForm.confirmPassword" />
+      @if (registerForm.confirmPassword().invalid() && registerForm.confirmPassword().touched()) {
+        <div class="field-error">
+          @for (error of registerForm.confirmPassword().errors(); track error) {
+            <p>{{ error.message }}</p>
+          }
+        </div>
+      }
+    </div>
+    @if (registerError()) {
+      <div class="alert-error">{{ registerError() }}</div>
+    }
+    <button
+      type="submit"
+      class="btn btn-primary btn-lg btn-block mt-2"
+      [class.cursor-progress]="isLoading()"
+      [disabled]="isLoading()"
+    >
+      {{ isLoading() ? 'Creating account…' : 'Create account' }}
+    </button>
+  </form>
+
+  <p class="mt-6 text-center text-sm text-muted">
+    Already have an account?
+    <a [routerLink]="['/auth/login']" class="link">Log in</a>
+  </p>
 </div>

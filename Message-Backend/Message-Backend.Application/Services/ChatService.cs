@@ -3,104 +3,77 @@ using Message_Backend.Application.Interfaces.Repository;
 using Message_Backend.Application.Interfaces.Services;
 using Message_Backend.Domain.Entities;
 using Message_Backend.Domain.Exceptions;
+using Message_Backend.Domain.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Message_Backend.Application.Services;
 
-public class ChatService : BaseService<Chat, int>, IChatService
+public class ChatService : IChatService
 {
-    private readonly IGroupService _groupService;
-    private readonly IUserService _userService;
-    private readonly IUserChatService _userChatService;
+    private readonly IRepository<Chat, int> _chats;
+    private readonly IAccessService _access;
+    private readonly IUserChatService _userChats;
+    private readonly IRealtimeNotifier _notifier;
 
-    public ChatService
-    (IRepository<Chat, int> repository, IGroupService groupService,
-        IUserService userService, IUserChatService userChatService) : base(repository)
+    public ChatService(IRepository<Chat, int> chats, IAccessService access, IUserChatService userChats,
+        IRealtimeNotifier notifier)
     {
-        _groupService = groupService;
-        _userService = userService;
-        _userChatService = userChatService;
+        _chats = chats;
+        _access = access;
+        _userChats = userChats;
+        _notifier = notifier;
     }
 
-    public async Task<IEnumerable<Chat>> GetAllGroupChats(int groupId)
+    public async Task<Chat> Get(int chatId, int userId) => (await _access.RequireChatAccess(chatId, userId)).Chat;
+
+    public async Task<List<Chat>> GetAccessibleChats(int groupId, int userId)
     {
-        var groups = await _repository
-            .GetAll().Where(x => x.GroupId == groupId).ToListAsync();
-        return groups;
-    }
-
-
-    public async Task<Chat> Create(Chat chat)
-    {
-        var addedChat = await _repository.Create(chat);
-        return addedChat;
-    }
-
-    public async Task<Chat> Update(Chat chat)
-    {
-        var updatedChat = await _repository.Update(chat);
-        return updatedChat;
-    }
-
-
-    public async Task AddChatToGroup(Chat chat)
-    {
-        var group = await _groupService.GetById(chat.GroupId);
-        if (group == null)
-            throw new NotFoundException("Group not found");
-        await Create(chat);
-        var usersInGroup = await _groupService.GetUsersInGroup(chat.GroupId);
-        foreach (var user in usersInGroup)
-            await EnsureUserChatsExists(user.Id, chat.GroupId);
-    }
-
-    public async Task<IEnumerable<Chat>> GetUserChats(int userId)
-    {
-        var user = await _userService.GetById(userId);
-
-        var userChats = await _repository
-            .GetAll(q => q.Include(c => c.Group)
-                .ThenInclude(g => g.UserGroups))
-            .Where(c => c.Group.UserGroups.Any(ug => ug.UserId == userId && ug.Role >= c.ForRole))
+        var role = await _access.RequireGroupRole(groupId, userId);
+        return await _chats.GetAll()
+            .Where(c => c.GroupId == groupId && c.ForRole <= role)
+            .OrderBy(c => c.Id)
             .ToListAsync();
-        return userChats;
     }
 
-    public async Task<IEnumerable<Chat>> GetUserChatsInGroup(int userId, int groupId)
+    public async Task<Chat> Create(int actorId, int groupId, string name, GroupRole forRole)
     {
-        var allUserChats = await GetUserChats(userId);
-        return allUserChats.Where(x => x.GroupId == groupId).ToList();
+        var actorRole = await _access.RequireGroupRole(groupId, actorId, GroupRole.Admin);
+        if (forRole > actorRole)
+            throw new ForbiddenException("You can't create a chat for a role higher than your own");
+
+        var chat = new Chat { GroupId = groupId, Name = Chat.ValidateName(name), ForRole = forRole };
+        await _chats.Add(chat);
+        await _chats.SaveChanges();
+        await _userChats.SyncGroup(groupId);
+        await _notifier.ChatsChanged(groupId, await _access.GetChatAudience(chat));
+        return chat;
     }
 
-    public async Task EnsureUserChatsExists(int userId, int groupId)
+    public async Task<Chat> Update(int actorId, int chatId, string name, GroupRole forRole)
     {
-        var allUserChatsInGroup = await GetUserChatsInGroup(userId, groupId);
-        var allUserChats = await _userChatService.GetUserChatsInGroup(userId);
-        
-        var allUserChatsIds=allUserChats.Select(uc => uc.ChatId).ToList();
-        
-        var missingUserChats = allUserChatsInGroup
-            .Where(c => !allUserChatsIds.Contains(c.Id)).ToList();
+        var (chat, actorRole) = await _access.RequireChatAccess(chatId, actorId);
+        if (actorRole < GroupRole.Admin)
+            throw new ForbiddenException("You need to be an admin of this group to do this");
+        if (forRole > actorRole)
+            throw new ForbiddenException("You can't limit a chat to a role higher than your own");
 
-        foreach (var missingUserChat in missingUserChats)
-        {
-            var userChatInfo = new UserChat()
-            {
-                UserId = userId,
-                ChatId = missingUserChat.Id,
-                LastMessageId = null,
-                LastReadAt = null
-            };
-            try
-            {
-               await _userChatService.Create(userChatInfo);
-            }
-            catch (DbUpdateException)
-            {
-            }
-
-        }
-        
+        // Only name and role can change – the chat stays in its group.
+        chat.Name = Chat.ValidateName(name);
+        chat.ForRole = forRole;
+        await _chats.SaveChanges();
+        await _userChats.SyncGroup(chat.GroupId);
+        await _notifier.ChatsChanged(chat.GroupId, await _access.GetGroupMemberIds(chat.GroupId));
+        return chat;
     }
-    
+
+    public async Task Delete(int actorId, int chatId)
+    {
+        var (chat, actorRole) = await _access.RequireChatAccess(chatId, actorId);
+        if (actorRole < GroupRole.Admin)
+            throw new ForbiddenException("You need to be an admin of this group to do this");
+        var audience = await _access.GetChatAudience(chat);
+        _chats.Remove(chat);
+        await _chats.SaveChanges();
+        await _notifier.ChatsChanged(chat.GroupId, audience);
+    }
 }

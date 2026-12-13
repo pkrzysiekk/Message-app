@@ -1,11 +1,13 @@
-import { Component, signal, Signal } from '@angular/core';
-import { Search } from '../../user/search/search';
-import { Navbar } from '../../../shared/components/navbar/navbar';
+import { Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { UserService } from '../../../core/services/user/user-service';
 
 @Component({
   selector: 'app-home',
-  imports: [Navbar],
+  imports: [RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
-export class Home {}
+export class Home {
+  userService = inject(UserService);
+}

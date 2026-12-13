@@ -1,260 +1,56 @@
-using System.Security.Claims;
-using Message_Backend.Application.Interfaces;
-using Message_Backend.Application.Mappers;
-using Message_Backend.Presentation.Hubs.Contracts;
-using SignalRSwaggerGen.Attributes;
-using System.Security.Claims;
 using Message_Backend.Application.Interfaces.Services;
 using Message_Backend.Application.Models.DTOs;
-using Message_Backend.Application.Models.HubRequests;
-using Message_Backend.Domain.Models.Enums;
+using Message_Backend.Presentation.Helpers;
+using Message_Backend.Presentation.Hubs.Contracts;
+using Message_Backend.Presentation.Realtime;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using static System.Security.Claims.ClaimsPrincipal;
+using SignalRSwaggerGen.Attributes;
 
 namespace Message_Backend.Presentation.Hubs;
+
+/// <summary>
+/// Real-time channel. Clients only send messages, delete them and report typing; every
+/// other event (membership, roles, chats) is pushed by the server after a successful REST call.
+/// Recipients are computed from the database on every event, so a user who loses access
+/// stops receiving messages immediately – no SignalR groups to keep in sync.
+/// </summary>
 [SignalRHub]
 [Authorize]
-public class ChatHub :Hub<IChatClient>
+public class ChatHub : Hub<IChatClient>
 {
     private readonly IMessageService _messageService;
-    private readonly IChatService _chatService;
-    private readonly IMessageAuthorizationService _messageAuthorizationService;
-    private readonly IUserChatService _userChatService;
-    private readonly IGroupService _groupService;
-   
-    public ChatHub
-        (IMessageService messageService, IChatService chatService,
-             IMessageAuthorizationService authorizationService, IGroupService groupService,IUserChatService userChatService)
+    private readonly IUserService _userService;
+    private readonly PresenceTracker _presence;
+
+    public ChatHub(IMessageService messageService, IUserService userService, PresenceTracker presence)
     {
         _messageService = messageService;
-        _chatService = chatService;
-        _messageAuthorizationService = authorizationService;
-        _groupService = groupService;
-        _userChatService =  userChatService;
+        _userService = userService;
+        _presence = presence;
     }
+
+    private int UserId => Context.User!.GetUserId();
 
     public override async Task OnConnectedAsync()
     {
-        await RefreshConnectionState(); 
+        if (_presence.Connected(UserId))
+            await _userService.SetPresence(UserId, true);
         await base.OnConnectedAsync();
-       // await _userService.ChangeOnlineStatus(userId, true); 
     }
-    
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        var callersId = base.Context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (callersId is null)
-            return;
+        if (_presence.Disconnected(UserId))
+            await _userService.SetPresence(UserId, false);
         await base.OnDisconnectedAsync(exception);
-        var userId = Int32.Parse(callersId);
-       // await _userService.ChangeOnlineStatus(userId, false);
     }
 
-    public async Task RefreshConnectionState()
-    {
-        var callersId = base.Context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (callersId is null)
-            return;
-        var userId = Int32.Parse(callersId);
-        var userChats = await _chatService.GetUserChats(userId);
-        var userGroups = await _groupService.GetUserGroups(userId);
-        Context.Items["ChatIds"] = userChats.Select(x => x.Id);
-        foreach (var userChat in userChats)
-        {
-            await Groups.AddToGroupAsync(Context.ConnectionId, $"chat:{userChat.Id}");
-        }
+    public Task<MessageDto> SendMessage(MessageDto message) =>
+        _messageService.Send(UserId, Context.User!.GetUserName(), message.ChatId, message.Type, message.Content);
 
-        foreach (var userGroup in userGroups)
-        {
-           await Groups.AddToGroupAsync(Context.ConnectionId, $"group:{userGroup.Id}"); 
-        }
-    }
+    public Task RemoveMessage(long messageId) => _messageService.Delete(UserId, messageId);
 
-    public async Task JoinGroup(int groupId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        );
-
-        if (!await _messageAuthorizationService.IsUserInGroup(groupId, userId))
-            throw new HubException("Unauthorized");
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"group:{groupId}");
-        var userChats = await _chatService.GetUserChatsInGroup(userId, groupId);
-        foreach (var userChat in userChats)
-            await Groups.AddToGroupAsync(Context.ConnectionId, $"chat:{userChat.Id}");
-        
-        var userChatIdsObj = Context.Items["ChatIds"];
-        var list = userChatIdsObj as IEnumerable<int>;
-        var updatedList = list.Concat(userChats.Select(c => c.Id));
-        Context.Items["ChatIds"] =updatedList;
-    }
-
-    public async Task SendUserRoleUpdatedEvent(int userIdToUpdate, int groupId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ); 
-        
-        if (!await _messageAuthorizationService.IsUserOwner(groupId, userId))
-            throw new HubException("Unauthorized");
-        await Clients.Group($"group:{groupId}").ReceiveGroupRoleChangedEvent(groupId);
-    }
-
-    public async Task RefreshRoles(int groupId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        );
-        
-        if (!await _messageAuthorizationService.IsUserInGroup(groupId, userId))
-            throw new HubException("Unauthorized");
-        var userChatsInGroup = await _chatService.GetUserChatsInGroup(userId, groupId);
-        var groupChats = await _chatService.GetAllGroupChats(groupId);
-        var items = Context.Items["ChatIds"];
-        var list = items as IEnumerable<int>;
-        var listWithoutGroupChats = list.Where(c => groupChats.All(gc => gc.Id != c));
-        var updatedList = listWithoutGroupChats.Concat(userChatsInGroup.Select(c => c.Id));
-        foreach (var userChat in userChatsInGroup)
-            await  Groups.AddToGroupAsync(Context.ConnectionId, $"chat:{userChat.Id}");
-        Context.Items["ChatIds"] = updatedList;
-    }
-
-    public async Task JoinChat(int chatId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        );
-        if (!await _messageAuthorizationService.IsUserInChat(chatId, userId))
-            throw new HubException("Unauthorized");
-        var userChatIdsObj = Context.Items["ChatIds"];
-        if (userChatIdsObj is null)
-            return;
-        var chatIds= userChatIdsObj as IEnumerable<int>;
-      var list=  chatIds.Append(chatId);
-        Context.Items["ChatIds"] =list;
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"chat:{chatId}");
-    }
-
-    public async Task SendUserRemovedEvent(int userToDelete, int groupId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        );
-        if(!await _messageAuthorizationService.CanDeleteMember(groupId, userId,userToDelete))
-            throw new HubException("Unauthorized");
-        await Clients.User(userToDelete.ToString()).ReceiveRemovedFromGroupEvent(groupId);
-        await Clients.Group($"group:{groupId}").ReceiveGroupRoleChangedEvent(groupId);
-    }
-
-    public async Task SendNewGroupRequest(int groupId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        );
-        if(!await _messageAuthorizationService.IsUserInGroup(groupId,userId))
-            throw new HubException("Unauthorized");
-        var usersInGroup = await _groupService.GetUsersInGroup(groupId);
-        foreach (var user in usersInGroup)
-            await Clients.User(user.Id.ToString()).ReceiveAddToGroupEvent(groupId);
-    }
-
-    public async Task SendNewChatRequest(int groupId,int chatId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        );
-        if(!await _messageAuthorizationService.IsUserInChat(chatId,userId))
-            throw new HubException("Unauthorized"); 
-        await Clients.Group($"group:{groupId}").ReceiveAddToChatEvent(chatId);
-    }
-    
-
-    public async Task SendMessage(MessageDto messageDto)
-    {
-        if (!isMessageRequestValid(Context, messageDto))
-            throw new HubException("Invalid request");
-        var callersId = Context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        messageDto.SenderId = int.Parse(callersId);
-        var messageBo = messageDto.ToBo();
-        await _messageService.Add(messageBo);
-        var chat =await _chatService.GetById(messageDto.ChatId);
-        var finalMessage = messageBo.ToDto();
-        finalMessage.SenderName = Context.User?.Identity?.Name;
-        await Clients.Group($"chat:{messageBo.ChatId}").ReceiveMessage(finalMessage,chat.GroupId);
-    }
-
-    public async Task SendConnectionStateChanged(int groupId)
-    {
-        var callersId = base.Context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (callersId is null)
-            return;
-        var userId = Int32.Parse(callersId);
-        if (!await _messageAuthorizationService.IsUserInGroup(groupId, userId))
-            return;
-        await RefreshConnectionState();
-        await Clients.Group($"group:{groupId}").ReceiveConnectionStateChanged();
-    }
-
-    public async Task SendChatRemovedEvent(int groupId,int chatId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        );
-        if (!await _messageAuthorizationService.CanSendDeleteChat(groupId, userId,chatId))
-            throw new HubException("Unauthorized");
-        await Clients.Group($"group:{groupId}").ReceiveChatDeletedEvent(groupId);
-    }
-
-    public async Task SendGroupRemovedEvent(int groupId)
-    {
-        var userId = int.Parse(
-            Context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ); 
-        
-        if(!await _messageAuthorizationService.CanSendRemoveGroup(groupId, userId))
-            throw new HubException("Unauthorized");
-        await Clients.Group($"group:{groupId}").ReceiveRemovedFromGroupEvent(groupId);
-            
-    }
-
-    public async Task SendUserIsTypingEvent(int chatId)
-    {
-        var username = base.Context.User?.Identity?.Name;
-        if (username is null)
-            return;
-        await Clients.Group($"chat:{chatId.ToString()}").ReceiveUserIsTypingEvent(username);
-    }
-
-    public async Task RemoveMessage(long messageId)
-    {
-        var callersId = Context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var userId = int.Parse(callersId);
-        if(!await _messageAuthorizationService.CanUserModifyMessage(messageId, userId))
-           return;
-        var message = await _messageService.GetById(messageId);
-        await _messageService.Delete(messageId);
-        await Clients.Group($"chat:{message.ChatId.ToString()}").ReceiveMessageRemovedEvent(message.ToDto());
-        
-    }
-    
-    private bool isMessageRequestValid(HubCallerContext ctx, MessageDto messageDto)
-    {
-        var callersId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (callersId is null)
-            return false;
-
-        var userChatIdsObj = ctx.Items["ChatIds"];
-        if (userChatIdsObj is null) 
-            return false;
-
-        var chatList = userChatIdsObj as IEnumerable<int>;
-        if (chatList is null) 
-            return false;
-
-        bool userIsInChat = chatList.Contains(messageDto.ChatId);
-
-        return userIsInChat;
-    }
-
+    public Task SendUserIsTypingEvent(int chatId) =>
+        _messageService.NotifyTyping(UserId, Context.User!.GetUserName(), chatId);
 }

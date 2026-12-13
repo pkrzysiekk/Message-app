@@ -1,9 +1,6 @@
-<div class="flex min-h-screen flex-col bg-(image:--bg-pattern) dark:bg-(--prussian-blue)">
-  <div class="w-full">
-    <app-navbar></app-navbar>
-  </div>
-
-  <div class="mt-20 w-full flex-1 overflow-auto">
+<div class="app-shell">
+  <app-navbar></app-navbar>
+  <main class="app-main">
     <router-outlet></router-outlet>
-  </div>
+  </main>
 </div>

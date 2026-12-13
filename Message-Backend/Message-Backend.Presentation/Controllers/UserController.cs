@@ -1,4 +1,3 @@
-using Message_Backend.Application.Interfaces;
 using Message_Backend.Application.Interfaces.Services;
 using Message_Backend.Application.Mappers;
 using Message_Backend.Application.Models.DTOs;
@@ -8,93 +7,75 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Message_Backend.Presentation.Controllers
+namespace Message_Backend.Presentation.Controllers;
+
+[Route("api/[controller]")]
+[Authorize]
+[ApiController]
+public class UserController : ControllerBase
 {
-    [Route("api/[controller]")]
-    [Authorize]
-    [ApiController]
-    public class UserController : ControllerBase
+    private readonly IUserService _userService;
+    private readonly AuthCookie _cookie;
+
+    public UserController(IUserService userService, AuthCookie cookie)
     {
-        private readonly IUserService _userService;
+        _userService = userService;
+        _cookie = cookie;
+    }
 
-        public UserController(IUserService userService)
-        {
-           _userService = userService; 
-        }
-        // GET api/<UserController>/5
-        [HttpGet("{id}")]
-        public async Task<ActionResult<UserDto>> Get(int id)
-        {
-            var user = await _userService.GetById(id);
-            return Ok(user.ToDto());
-        }
+    [HttpGet("me")]
+    public async Task<ActionResult<UserDto>> GetLoggedUser() =>
+        Ok((await _userService.GetById(User.GetUserId())).ToDto());
 
-        [HttpGet]
-        public async Task<ActionResult<IEnumerable<UserDto>>> Search([FromQuery] string term)
-        {
-            var fetchedUsers=await _userService.SearchForUsers(term);
-            var usersDto=fetchedUsers.Select(u=>u.ToDto());
-            return Ok(usersDto);
-        }
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<PublicUserDto>> Get(int id) =>
+        Ok((await _userService.GetById(id)).ToPublicDto());
 
-        // PUT api/<UserController>/5
-        [HttpPut]
-        public async Task<ActionResult> Put([FromBody] UserDto userDto)
-        {
-            var userId = CookieHelper.GetUserIdFromCookie(User);
-            if (userDto.Id != userId)
-                return BadRequest("User id mismatch");
-            var user = userDto.ToBo();
-            await _userService.Update(user);
-            return Ok();
-        }
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<PublicUserDto>>> Search([FromQuery] string term)
+    {
+        var users = await _userService.Search(term, User.GetUserId());
+        return Ok(users.Select(u => u.ToPublicDto()));
+    }
 
-        // DELETE api/<UserController>/5
-        [HttpDelete]
-        public async Task<IActionResult> Delete()
-        {
-            var userId = CookieHelper.GetUserIdFromCookie(User);
-            await _userService.Delete(userId);
-            return Ok("Deleted");
-        }
+    [HttpPut("change-password")]
+    public async Task<ActionResult> ChangePassword([FromBody] ChangePasswordRequest req)
+    {
+        await _userService.ChangePassword(User.GetUserId(), req.OldPassword, req.NewPassword);
+        return Ok();
+    }
 
-        [HttpPut("change-password")]
-        public async Task<ActionResult> ChangePassword([FromBody] ChangePasswordRequest req)
-        {         
-                var userId = CookieHelper.GetUserIdFromCookie(User);
-                await _userService.ChangePassword(userId, req.OldPassword, req.NewPassword);
-                return Ok();
-        }
+    [HttpPut("change-email")]
+    public async Task<ActionResult> ChangeEmail([FromBody] ChangeEmailRequest req)
+    {
+        await _userService.ChangeEmail(User.GetUserId(), req.Email);
+        return Ok();
+    }
 
-        [HttpPut("change-email")]
-        public async Task<ActionResult> ChangeEmail([FromBody] ChangeEmailRequest req)
-        {
-            var userId = CookieHelper.GetUserIdFromCookie(User);
-            await _userService.ChangeEmail(userId, req.Email);
-            return Ok();
-        }
+    [HttpPut("change-avatar")]
+    [RequestSizeLimit(3 * 1024 * 1024)]
+    public async Task<ActionResult> ChangeAvatar(IFormFile avatar)
+    {
+        using var ms = new MemoryStream();
+        await avatar.CopyToAsync(ms);
+        await _userService.SetAvatar(User.GetUserId(), ms.ToArray(), avatar.ContentType);
+        return Ok();
+    }
 
-        [HttpPut("change-avatar")]
-        public async Task<ActionResult> ChangeAvatar(IFormFile avatar)
-        {
-            var userId = CookieHelper.GetUserIdFromCookie(User);
-            await _userService.SetAvatar(userId,avatar);
-            return Ok();
-        }
+    /// <summary>The URL carries ?v={avatarVersion}, so the image can be cached for a long time.</summary>
+    [HttpGet("{userId:int}/avatar")]
+    [ResponseCache(Duration = 31536000, Location = ResponseCacheLocation.Client)]
+    public async Task<ActionResult> GetAvatar([FromRoute] int userId)
+    {
+        var avatar = await _userService.GetAvatar(userId);
+        return File(avatar.Content, avatar.ContentType);
+    }
 
-        [HttpGet("{userId}/avatar")]
-        public async Task<ActionResult> GetAvatar([FromRoute] int userId)
-        {
-            var avatar = await _userService.GetAvatar(userId);
-            return File(avatar.Content,avatar.ContentType);
-        }
-        
-        [HttpGet("me")]
-        public async Task<ActionResult<UserDto>> GetLoggedUser()
-        {
-            var userId = CookieHelper.GetUserIdFromCookie(User);
-            var currentUser= await _userService.GetById(userId);
-            return Ok(currentUser.ToDto());
-        } 
+    [HttpDelete]
+    public async Task<IActionResult> Delete()
+    {
+        await _userService.DeleteAccount(User.GetUserId());
+        _cookie.Delete(Response);
+        return Ok();
     }
 }

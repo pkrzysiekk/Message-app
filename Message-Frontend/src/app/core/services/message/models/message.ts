@@ -3,7 +3,8 @@ import { MessageType } from './message-type';
 
 export interface Message {
   messageId?: number;
-  senderId?: number;
+  /** Null when the sender's account was deleted. */
+  senderId?: number | null;
   senderName?: string;
   chatId: number;
   content: string;

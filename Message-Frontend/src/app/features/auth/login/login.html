@@ -1,48 +1,53 @@
-<div class="flex h-screen w-screen items-center justify-center">
-  <div class="auth-container">
-    <div class="flex h-full flex-col items-center justify-center">
-      <div class="auth-header-message">
-        <span class="text-6xl">Welcome Back,</span>
-        <span class="text-2xl">Log in</span>
-      </div>
-      <input type="text" placeholder="Username" class="auth-input" [field]="loginForm.username" />
+<div class="panel w-full max-w-md animate-pop-in p-8 sm:p-10">
+  <div class="mb-8 flex flex-col items-center text-center">
+    <span class="mb-5 flex size-14 items-center justify-center rounded-2xl bg-linear-to-br from-azure to-mint shadow-(--shadow-glow)">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white" class="size-7">
+        <path d="M4.913 2.658c2.075-.27 4.19-.408 6.337-.408 2.147 0 4.262.139 6.337.408 1.922.25 3.291 1.861 3.405 3.727a4.403 4.403 0 0 0-1.032-.211 50.89 50.89 0 0 0-8.42 0c-2.358.196-4.04 2.19-4.04 4.434v4.286a4.47 4.47 0 0 0 2.433 3.984L7.28 21.53A.75.75 0 0 1 6 21v-4.03a48.527 48.527 0 0 1-1.087-.128C2.905 16.58 1.5 14.833 1.5 12.862V6.638c0-1.97 1.405-3.718 3.413-3.979Z" />
+        <path d="M15.75 7.5c-1.376 0-2.739.057-4.086.169C10.124 7.797 9 9.103 9 10.609v4.285c0 1.507 1.128 2.814 2.67 2.94 1.243.102 2.5.157 3.768.165l2.782 2.781a.75.75 0 0 0 1.28-.53v-2.39l.33-.026c1.542-.125 2.67-1.433 2.67-2.94v-4.286c0-1.505-1.125-2.811-2.664-2.94A49.392 49.392 0 0 0 15.75 7.5Z" />
+      </svg>
+    </span>
+    <h1 class="text-2xl font-bold tracking-tight">Welcome back</h1>
+    <p class="mt-1 text-sm text-muted">Log in to continue your conversations</p>
+  </div>
+
+  <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); handleLogin()">
+    <div>
+      <label class="label">Username</label>
+      <input type="text" placeholder="Your username" class="input input-lg" autocomplete="username" [field]="loginForm.username" />
       @if (loginForm.username().invalid() && loginForm.username().touched()) {
-        <div class="auth-errors">
+        <div class="field-error">
           @for (error of loginForm.username().errors(); track error) {
             <p>{{ error.message }}</p>
           }
         </div>
       }
-      <input
-        type="password"
-        placeholder="Password"
-        class="auth-input"
-        [field]="loginForm.password"
-      />
-
+    </div>
+    <div>
+      <label class="label">Password</label>
+      <input type="password" placeholder="••••••••" class="input input-lg" autocomplete="current-password" [field]="loginForm.password" />
       @if (loginForm.password().invalid() && loginForm.password().touched()) {
-        <div class="auth-errors">
+        <div class="field-error">
           @for (error of loginForm.password().errors(); track error) {
             <p>{{ error.message }}</p>
           }
         </div>
       }
-      @if (loginError()) {
-        <div class="auth-errors">
-          <p>{{ loginError() }}</p>
-        </div>
-      }
-      <button
-        type="button"
-        class="auth-button"
-        [class.cursor-progress]="isLoading()"
-        (click)="handleLogin()"
-      >
-        Log in
-      </button>
-      <a [routerLink]="['/auth/register']" class="mt-2 w-2/3 text-start dark:text-white"
-        >Don't have an account? Register here!</a
-      >
     </div>
-  </div>
+    @if (loginError()) {
+      <div class="alert-error">{{ loginError() }}</div>
+    }
+    <button
+      type="submit"
+      class="btn btn-primary btn-lg btn-block mt-2"
+      [class.cursor-progress]="isLoading()"
+      [disabled]="isLoading()"
+    >
+      {{ isLoading() ? 'Logging in…' : 'Log in' }}
+    </button>
+  </form>
+
+  <p class="mt-6 text-center text-sm text-muted">
+    Don't have an account?
+    <a [routerLink]="['/auth/register']" class="link">Create one</a>
+  </p>
 </div>

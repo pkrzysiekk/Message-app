@@ -1,10 +1,10 @@
-<div class="flex h-screen w-screen items-center justify-center">
-  <div class="auth-container">
-    <div class="flex h-full flex-col items-center justify-center">
-      <p class="text-4xl text-amber-50">Thank you for creating an account!</p>
-      <a [routerLink]="['/auth/login']" class="text-2xl underline underline-offset-3"
-        >You may log in now!</a
-      >
-    </div>
-  </div>
+<div class="panel w-full max-w-md animate-pop-in p-10 text-center">
+  <span class="mx-auto mb-6 flex size-16 items-center justify-center rounded-full bg-mint/15 text-mint ring-8 ring-mint/5">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-8">
+      <path fill-rule="evenodd" d="M19.916 4.626a.75.75 0 0 1 .208 1.04l-9 13.5a.75.75 0 0 1-1.154.114l-6-6a.75.75 0 0 1 1.06-1.06l5.353 5.353 8.493-12.74a.75.75 0 0 1 1.04-.207Z" clip-rule="evenodd" />
+    </svg>
+  </span>
+  <h1 class="text-2xl font-bold tracking-tight">Account created</h1>
+  <p class="mt-2 text-sm text-muted">Thank you for signing up. You can log in now.</p>
+  <a [routerLink]="['/auth/login']" class="btn btn-primary btn-lg btn-block mt-8">Go to log in</a>
 </div>

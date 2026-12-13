@@ -1,82 +1,77 @@
-<app-search></app-search>
-<div class="flex h-full w-full items-center justify-center">
-  <div class="border-4 backdrop-blur-xs">
-    <div class="p-1">
-      <img
-        [src]="(fetchedUser()?.avatar | imageParse) ?? 'https://pic.re/image'"
-        alt=""
-        class="mx-auto aspect-square w-32 rounded-full object-cover p-4 sm:w-60 md:w-80 lg:w-100"
-      />
-      <div class="text-center text-3xl text-white">{{ fetchedUser()?.username }}</div>
-      <div class="flex items-center justify-center">
-        <div class="p-1 text-xl text-white">
-          {{ fetchedUser()?.isOnline ? 'Online' : 'Offline' }}
-        </div>
-        <div
-          class="h-4 w-4 rounded-full"
-          [class.bg-red-500]="!fetchedUser()?.isOnline"
-          [class.bg-green-500]="fetchedUser()?.isOnline"
-        ></div>
+<div class="page max-w-xl">
+  <app-search [compact]="true"></app-search>
+
+  @if (notFound()) {
+    <div class="panel mt-8">
+      <div class="empty-state">
+        <p class="font-semibold text-fg">User not found</p>
+        <p>This account doesn't exist or was removed.</p>
       </div>
-      <div class="flex justify-center">
-        @switch (true) {
-          @case (isInvited() && !isCurrentUserInviting()) {
-            <div class="flex flex-col items-center">
-              <span class="text-2xl text-(--mint-leaf)">Invite sent! We wish you well!</span>
-              <button
-                class="btn-invite text-(--honey-bronze) hover:bg-(--honey-bronze) hover:text-(--burgundy)"
-                (click)="onRemove()"
-              >
-                Cancel Invite
-              </button>
-            </div>
-          }
+    </div>
+  } @else {
+  <div class="panel mt-8 overflow-hidden text-center">
+    <div class="h-24 bg-linear-to-r from-azure/40 via-ink-700/40 to-mint/30"></div>
+    <div class="px-6 pb-8">
+      <div class="relative mx-auto -mt-16 w-fit">
+        <img
+          [src]="fetchedUser() | avatarUrl"
+          alt=""
+          class="avatar size-32 ring-4 ring-ink-900"
+        />
+        <span
+          class="absolute right-2 bottom-2 size-5 rounded-full ring-4 ring-ink-900"
+          [class.bg-mint]="(fetchedUser()?.isOnline || relation() === 'self')"
+          [class.bg-faint]="!(fetchedUser()?.isOnline || relation() === 'self')"
+        ></span>
+      </div>
+      <h1 class="mt-4 text-2xl font-bold">{{ fetchedUser()?.username }}</h1>
+      <p class="mt-1 text-sm font-medium" [class.text-mint]="(fetchedUser()?.isOnline || relation() === 'self')" [class.text-muted]="!(fetchedUser()?.isOnline || relation() === 'self')">
+        {{ (fetchedUser()?.isOnline || relation() === 'self') ? 'Online' : 'Offline' }}
+      </p>
 
-          @case (isInvited() === false) {
-            <span class="text-2xl text-red-500">Removed</span>
+      <div class="mt-6 flex flex-col items-center gap-3">
+        @switch (relation()) {
+          @case ('self') {
+            <span class="text-sm text-muted">This is your profile.</span>
+            <a [routerLink]="['/profile']" class="btn btn-secondary">Edit profile</a>
           }
-
-          @case (friendsStatus() === null) {
-            <button class="btn-invite" (click)="onInvite()">Invite to friends</button>
+          @case ('loading') {
+            <span class="h-10 w-32 animate-pulse rounded-xl bg-surface-3"></span>
           }
-
-          @case (friendsStatus() === FriendsInvStatus.Pending && isCurrentUserInviting()) {
-            <div class="flex flex-col items-center">
-              <button
-                class="btn-invite text-(--honey-bronze) hover:bg-(--honey-bronze) hover:text-(--burgundy)"
-                (click)="onRemove()"
-              >
-                Cancel Invite
-              </button>
+          @case ('none') {
+            <button type="button" class="btn btn-primary btn-lg" [disabled]="busy()" (click)="onInvite()">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-5">
+                <path d="M10 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM1.615 16.428a1.224 1.224 0 0 1-.569-1.175 6.002 6.002 0 0 1 11.908 0c.058.467-.172.92-.57 1.174A9.953 9.953 0 0 1 7 18a9.953 9.953 0 0 1-5.385-1.572ZM16.25 5.75a.75.75 0 0 0-1.5 0v2h-2a.75.75 0 0 0 0 1.5h2v2a.75.75 0 0 0 1.5 0v-2h2a.75.75 0 0 0 0-1.5h-2v-2Z" />
+              </svg>
+              Add friend
+            </button>
+          }
+          @case ('outgoing') {
+            <span class="text-sm font-medium text-mint">Invite sent — waiting for a reply</span>
+            <button type="button" class="btn btn-warning" [disabled]="busy()" (click)="onRemove()">Cancel invite</button>
+          }
+          @case ('incoming') {
+            <span class="text-sm font-medium text-muted">{{ fetchedUser()?.username }} invited you</span>
+            <div class="flex gap-2">
+              <button type="button" class="btn btn-success" [disabled]="busy()" (click)="onAccept()">Accept</button>
+              <button type="button" class="btn btn-ghost" [disabled]="busy()" (click)="onRemove()">Decline</button>
             </div>
           }
-          @case (friendsStatus() === FriendsInvStatus.Accepted) {
-            <div class="flex flex-col items-center">
-              <span class="text-2xl text-green-500 italic">You are Friends!</span>
-              <button
-                class="btn-invite mt-2 text-red-500 hover:bg-red-500 hover:text-black"
-                (click)="onRemove()"
-              >
-                Remove friend
-              </button>
-            </div>
+          @case ('friends') {
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-mint/10 px-3 py-1 text-sm font-semibold text-mint">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-4">
+                <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd" />
+              </svg>
+              Friends
+            </span>
+            <button type="button" class="btn btn-danger btn-sm" [disabled]="busy()" (click)="onRemove()">Remove friend</button>
           }
-          @case (friendsStatus() === FriendsInvStatus.Pending && !isCurrentUserInviting()) {
-            <div class="flex flex-col items-center">
-              <span class="text-2xl text-green-500 italic">You're being invited</span>
-              <div class="flex items-center gap-2 p-1">
-                <button class="btn-invite" (click)="onAccept()">Accept</button>
-                <button
-                  class="btn-invite text-red-500 hover:bg-red-500 hover:text-black"
-                  (click)="onRemove()"
-                >
-                  Decline
-                </button>
-              </div>
-            </div>
-          }
+        }
+        @if (actionError()) {
+          <div class="alert-error w-full max-w-sm">{{ actionError() }}</div>
         }
       </div>
     </div>
   </div>
+  }
 </div>

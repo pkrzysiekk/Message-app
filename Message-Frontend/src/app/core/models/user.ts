@@ -1,10 +1,10 @@
-import { Image } from './image';
-
 export interface User {
   id: number;
   username: string;
-  email: string;
+  /** Only present for the logged-in user (GET /api/user/me). */
+  email?: string;
   lastSeen: string;
-  avatar?: Image;
   isOnline: boolean;
+  /** Null when the user has no avatar; bumps on every change (cache busting). */
+  avatarVersion?: number | null;
 }

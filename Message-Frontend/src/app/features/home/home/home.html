@@ -1,5 +1,58 @@
-<div class="flex h-screen w-screen flex-col">
-  <div class="my-2">
-    <app-navbar></app-navbar>
-  </div>
+<div class="page max-w-5xl">
+  <section class="mb-8 pt-4 sm:pt-10">
+    <p class="section-title mb-2">Dashboard</p>
+    <h1 class="text-3xl font-extrabold tracking-tight sm:text-5xl">
+      Hey{{ userService.localUser()?.username ? ', ' : '' }}<span
+        class="bg-linear-to-r from-azure-soft to-mint bg-clip-text text-transparent"
+        >{{ userService.localUser()?.username }}</span
+      >
+      👋
+    </h1>
+    <p class="mt-3 max-w-xl text-base text-muted">
+      Pick up your conversations, catch up with friends or find someone new to talk to.
+    </p>
+  </section>
+
+  <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <a [routerLink]="['/groups']" class="panel group p-5 transition-all hover:-translate-y-0.5 hover:border-azure/40">
+      <span class="mb-4 flex size-11 items-center justify-center rounded-xl bg-azure/15 text-azure-soft">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+          <path d="M4.913 2.658c2.075-.27 4.19-.408 6.337-.408 2.147 0 4.262.139 6.337.408 1.922.25 3.291 1.861 3.405 3.727a4.403 4.403 0 0 0-1.032-.211 50.89 50.89 0 0 0-8.42 0c-2.358.196-4.04 2.19-4.04 4.434v4.286a4.47 4.47 0 0 0 2.433 3.984L7.28 21.53A.75.75 0 0 1 6 21v-4.03a48.527 48.527 0 0 1-1.087-.128C2.905 16.58 1.5 14.833 1.5 12.862V6.638c0-1.97 1.405-3.718 3.413-3.979Z" />
+          <path d="M15.75 7.5c-1.376 0-2.739.057-4.086.169C10.124 7.797 9 9.103 9 10.609v4.285c0 1.507 1.128 2.814 2.67 2.94 1.243.102 2.5.157 3.768.165l2.782 2.781a.75.75 0 0 0 1.28-.53v-2.39l.33-.026c1.542-.125 2.67-1.433 2.67-2.94v-4.286c0-1.505-1.125-2.811-2.664-2.94A49.392 49.392 0 0 0 15.75 7.5Z" />
+        </svg>
+      </span>
+      <h2 class="font-bold">Groups</h2>
+      <p class="mt-1 text-sm text-muted">Chat with your groups in real time.</p>
+    </a>
+
+    <a [routerLink]="['/friends']" class="panel group p-5 transition-all hover:-translate-y-0.5 hover:border-mint/40">
+      <span class="mb-4 flex size-11 items-center justify-center rounded-xl bg-mint/15 text-mint">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+          <path d="M4.5 6.375a4.125 4.125 0 1 1 8.25 0 4.125 4.125 0 0 1-8.25 0ZM14.25 8.625a3.375 3.375 0 1 1 6.75 0 3.375 3.375 0 0 1-6.75 0ZM1.5 19.125a7.125 7.125 0 0 1 14.25 0v.003l-.001.119a.75.75 0 0 1-.363.63 13.067 13.067 0 0 1-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 0 1-.364-.63l-.001-.122ZM17.25 19.128l-.001.144a2.25 2.25 0 0 1-.233.96 10.088 10.088 0 0 0 5.06-1.01.75.75 0 0 0 .42-.643 4.875 4.875 0 0 0-6.957-4.611 8.586 8.586 0 0 1 1.71 5.157v.003Z" />
+        </svg>
+      </span>
+      <h2 class="font-bold">Friends</h2>
+      <p class="mt-1 text-sm text-muted">Manage friends and pending invites.</p>
+    </a>
+
+    <a [routerLink]="['/user/search']" class="panel group p-5 transition-all hover:-translate-y-0.5 hover:border-honey/40">
+      <span class="mb-4 flex size-11 items-center justify-center rounded-xl bg-honey/15 text-honey">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-6">
+          <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
+        </svg>
+      </span>
+      <h2 class="font-bold">Find people</h2>
+      <p class="mt-1 text-sm text-muted">Search users and send friend invites.</p>
+    </a>
+
+    <a [routerLink]="['/profile']" class="panel group p-5 transition-all hover:-translate-y-0.5 hover:border-white/25">
+      <span class="mb-4 flex size-11 items-center justify-center rounded-xl bg-white/10 text-fg">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-6">
+          <path d="M10 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.465 14.493a1.23 1.23 0 0 0 .41 1.412A9.957 9.957 0 0 0 10 18c2.31 0 4.438-.784 6.131-2.1.43-.333.604-.903.408-1.41a7.002 7.002 0 0 0-13.074.003Z" />
+        </svg>
+      </span>
+      <h2 class="font-bold">Profile</h2>
+      <p class="mt-1 text-sm text-muted">Avatar, e-mail and password.</p>
+    </a>
+  </section>
 </div>

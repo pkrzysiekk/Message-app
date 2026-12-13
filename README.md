@@ -1,79 +1,111 @@
 # 📬 Message-app
 
-[![Languages](https://img.shields.io/badge/C%23-46.6%25-239120)](https://learn.microsoft.com/en-us/dotnet/csharp/)
-[![Languages](https://img.shields.io/badge/TypeScript-34.5%25-3178C6)](https://www.typescriptlang.org/)
-[![Languages](https://img.shields.io/badge/HTML-16.6%25-e34c26)](https://developer.mozilla.org/en-US/docs/Web/HTML)
-[![Languages](https://img.shields.io/badge/CSS-1.9%25-264de4)](https://developer.mozilla.org/en-US/docs/Web/CSS)
-[![Languages](https://img.shields.io/badge/SCSS-0.4%25-c6538c)](https://sass-lang.com/documentation/)
+**Message-app** is a real-time group messenger for friends, study groups and small teams.
+You add friends, create groups, split each group into topic chats, and talk with text and
+images. Messages, typing indicators, online status and group changes reach everyone the
+moment they happen, without refreshing the page.
 
-##  Overview
+![Group chat with an image message](assets/chat.jpg)
 
-**Message-app** is a well-crafted instant-messaging application, combining a robust C# backend with a modern frontend based on TypeScript, HTML, CSS, and SCSS.  
-The project focuses on security, clear code structure, and an intuitive user experience.
+## What you can do
 
----
+- **Chat in real time.** Send text and images (PNG, JPEG, GIF, WebP). Edit or delete your
+  messages, and see who is typing.
+- **Organise conversations.** Create groups, add chats per topic, and limit a chat to admins
+  if it should stay private.
+- **Manage roles.** Groups have an owner, admins and members. Admins invite people and manage
+  chats. The owner can hand the group over or delete it.
+- **Keep up with friends.** Send, accept or decline invitations, search for people and see
+  who is online.
+- **Use it on any screen.** The layout adapts from a wide desktop to a phone.
+- **Never miss a message.** Unread counters on chats and markers on groups show where
+  something new arrived.
 
-##  Key Features
+| Friends and invitations | User profile |
+| --- | --- |
+| ![Friends list with a pending invitation](assets/friends.jpg) | ![User profile with online status](assets/profile.jpg) |
+| **Group settings** | **Creating a group** |
+| ![Group members and settings](assets/group-settings.jpg) | ![Create group dialog](assets/create-group.jpg) |
+| **Dashboard** | **Login** |
+| ![Dashboard](assets/home.jpg) | ![Login page](assets/login.jpg) |
 
-- **Reliable and fast C# backend**  
-  The backend is built with performance and scalability in mind, using industry-standard practices.
+On a phone the app shows one screen at a time: groups, then chats, then the conversation.
 
-- **Modern frontend (TypeScript, HTML, CSS, SCSS)**  
-  The user interface is responsive, clear, and user-friendly. TypeScript ensures type safety and easier long-term maintenance.
+![Groups, chats and a conversation on a phone](assets/mobile.jpg)
 
-- **Security and privacy**  
-  The app follows best practices to ensure user data and conversations are protected.
+## Technologies
 
-- **Easy to extend and maintain**  
-  The architecture makes it simple to introduce new features and integrate external systems.
+| Area | Stack |
+| --- | --- |
+| Backend | ASP.NET Core 10 (C#), Clean Architecture: Domain, Application, Infrastructure, Presentation |
+| Real time | SignalR (WebSockets) |
+| Database | PostgreSQL 17, Entity Framework Core 10 with migrations |
+| Authentication | ASP.NET Core Identity, RS256-signed JWT in an `HttpOnly` cookie |
+| Frontend | Angular 21 (standalone components, signals, signal forms), Tailwind CSS 4, Angular Material |
+| Deployment | Docker, Docker Compose, nginx (TLS, reverse proxy, security headers) |
+| CI | GitHub Actions: backend build, frontend build, Docker images |
 
----
+Structure:
 
-##  User Interface Examples
+- `Message-Backend/` – the API. `Message-Backend.Domain` holds entities and business rules,
+  `Message-Backend.Application` services and access checks, `Message-Backend.Infrastructure`
+  the database, `Message-Backend.Presentation` the controllers and the SignalR hub, and
+  `Message-Backend` the start-up project and migrations.
+- `Message-Frontend/` – the Angular single-page app.
+- `docker-compose.yml` – the whole stack: PostgreSQL, the API and nginx serving the frontend.
 
-Below you can see selected views from the application:
+## Running with Docker
 
-### 1. User Profile Quick View  
-![User profile view](assets/image1.png)  
-_Viewing a user's profile card, role, and leaving the group._
+The only requirement is Docker with Compose.
 
-### 2. Friend Invitation Dialog  
-![Invite friends](assets/image2.png)  
-_Easily search and invite friends to your groups._
+```bash
+docker compose up --build
+```
 
-### 3. Create Group Modal  
-![Create group modal](assets/image3.png)  
-_Creating new group is simple and quick._
+Open **https://localhost:8443** (http://localhost:8080 redirects there). The certificate is
+self-signed, so the browser asks you to accept it once. On first start the database is
+created and migrated automatically and kept in the `db-data` volume. Register an account
+and start chatting.
 
-### 4. Chat Window  
-![Group chat example](assets/image4.png)  
-_Elegant chat interface for smooth communication._
+To stop it, run `docker compose down`. Add `-v` to also delete the data.
 
-### 5. Sending Images in Chat  
-![Sending images in chat](assets/image5.png)  
-_Share images directly in the chat! A message with a picture attached appears seamlessly alongside text messages for a richer conversation experience._
+Settings such as the database password, ports or your own JWT keys go into a `.env` file next
+to `docker-compose.yml`; see [`.env.example`](.env.example). To use a real certificate, mount
+a folder with `tls.crt` and `tls.key` at `/etc/nginx/certs` in the `web` service.
 
----
+> **Demo secrets.** The repository ships with demo secrets so it runs out of the box: the RSA
+> key pair for JWTs (`Message-Backend/Message-Backend/RSA/*.pem`), `backendCert.pfx` and the
+> database password. They are public, so replace them before any real deployment.
 
-##  Code Structure
+## Running locally (development)
 
-- `Backend/` – C#: server logic, API, database handling
-- `Frontend/` – TypeScript, HTML, CSS/SCSS: user interface
+Requirements: .NET SDK 10, Node.js 22 and PostgreSQL.
 
----
+```bash
+# API on https://localhost:5000 (Swagger at /swagger); applies migrations on start-up
+dotnet dev-certs https --trust
+cd Message-Backend/Message-Backend
+dotnet run
 
+# Frontend on http://localhost:4200
+cd Message-Frontend
+npm install
+npm start
+```
 
+The connection string is in `Message-Backend/Message-Backend/appsettings.json`
+(`ConnectionStrings:MessageDb`).
 
-##  Why Choose Message-app?
+## Security
 
-- Uses proven technologies: **46.6% C#** (backend), **34.5% TypeScript** (frontend)
-- Excellent code readability and modular structure
-- High quality – built with care and attention to detail
-- The architecture is ready for easy extension and long-term support
+- Every group, chat and message request is checked on the server against membership and
+  role, and real-time events go only to users who may see them.
+- Sessions use short-lived JWTs that refresh while you are active. Login is rate-limited, and
+  an account locks for 5 minutes after 5 wrong passwords.
+- Uploaded images are checked by size, type and file signature.
+- In Docker the API is reachable only through nginx, which terminates TLS and sets a strict
+  Content Security Policy.
 
----
+## Contact
 
-##  Contact
-
-Have questions or want to contribute?  
-Open an Issue or contact directly via GitHub!
+Questions or ideas? Open an issue on GitHub.
