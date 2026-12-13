@@ -17,6 +17,7 @@ moment they happen, without refreshing the page.
   chats. The owner can hand the group over or delete it.
 - **Keep up with friends.** Send, accept or decline invitations, search for people and see
   who is online.
+- **Use it on any screen.** The layout adapts from a wide desktop to a phone.
 - **Never miss a message.** Unread counters on chats and markers on groups show where
   something new arrived.
 
@@ -27,6 +28,10 @@ moment they happen, without refreshing the page.
 | ![Group members and settings](assets/group-settings.jpg) | ![Create group dialog](assets/create-group.jpg) |
 | **Dashboard** | **Login** |
 | ![Dashboard](assets/home.jpg) | ![Login page](assets/login.jpg) |
+
+On a phone the app shows one screen at a time: groups, then chats, then the conversation.
+
+![Groups, chats and a conversation on a phone](assets/mobile.jpg)
 
 ## Technologies
 

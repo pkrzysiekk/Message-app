@@ -1,5 +1,8 @@
 <div class="panel flex h-full w-full flex-col overflow-hidden">
-  <header class="flex h-14 shrink-0 items-center gap-3 border-b border-line px-5">
+  <header class="flex h-14 shrink-0 items-center gap-3 border-b border-line px-5 max-md:gap-2 max-md:px-3">
+    <button type="button" class="icon-btn md:hidden" (click)="chatService.setSelectedChat(null)" title="Back to chats">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M17 10a.75.75 0 0 1-.75.75H5.612l4.158 3.96a.75.75 0 1 1-1.04 1.08l-5.5-5.25a.75.75 0 0 1 0-1.08l5.5-5.25a.75.75 0 1 1 1.04 1.08L5.612 9.25H16.25A.75.75 0 0 1 17 10Z" clip-rule="evenodd" /></svg>
+    </button>
     <span class="text-xl leading-none font-light text-faint">#</span>
     <h2 class="min-w-0 flex-1 truncate font-bold">{{ selectedChat()?.chatName }}</h2>
     @if (groupService.isUserWithElevatedPrivileges()) {

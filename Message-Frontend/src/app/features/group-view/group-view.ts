@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import {
   Component,
   computed,
@@ -29,7 +30,7 @@ import { error } from 'console';
 
 @Component({
   selector: 'app-group',
-  imports: [Field, ChatComponent, AvatarUrlPipe, GroupOptions],
+  imports: [Field, ChatComponent, AvatarUrlPipe, GroupOptions, NgClass],
   templateUrl: './group.html',
   styleUrl: './group.css',
 })
@@ -238,6 +239,12 @@ export class GroupView {
           this.refreshChats();
         },
       });
+  }
+
+  /** Phone layout: leave the group and show the group list again. */
+  backToGroups() {
+    this.chatService.setSelectedChat(null);
+    this.groupService.selectedGroup.set(null);
   }
 
   onChatSelect(chat: Chat) {

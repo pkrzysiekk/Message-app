@@ -1,4 +1,5 @@
 import { Component, effect, inject, signal } from '@angular/core';
+import { NgClass } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { GroupService } from '../../../core/services/group/group-service';
 import { Group } from '../../../core/services/group/models/group';
@@ -16,7 +17,7 @@ import { AudioService } from '../../../core/services/audio/audio-service';
   selector: 'app-groups',
   templateUrl: './groups.html',
   styleUrl: './groups.css',
-  imports: [GroupView, Field],
+  imports: [GroupView, Field, NgClass],
 })
 export class Groups {
   groupService = inject(GroupService);

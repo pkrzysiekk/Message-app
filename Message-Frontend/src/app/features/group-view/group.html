@@ -1,6 +1,7 @@
 <div class="flex h-full w-full gap-3 sm:gap-4">
   <aside
-    class="panel flex shrink-0 flex-col overflow-hidden transition-[width] duration-300"
+    class="panel flex shrink-0 flex-col overflow-hidden transition-[width] duration-300 max-md:w-full!"
+    [ngClass]="{ 'max-md:hidden': !!selectedChat() }"
     [class.w-60]="showChatList()"
     [class.w-18]="!showChatList()"
   >
@@ -10,7 +11,10 @@
       [class.pl-2]="showChatList()"
       [class.justify-center]="!showChatList()"
     >
-      <button type="button" class="icon-btn" (click)="onChatListToggle()" title="Toggle chat list">
+      <button type="button" class="icon-btn md:hidden" (click)="backToGroups()" title="Back to groups">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M17 10a.75.75 0 0 1-.75.75H5.612l4.158 3.96a.75.75 0 1 1-1.04 1.08l-5.5-5.25a.75.75 0 0 1 0-1.08l5.5-5.25a.75.75 0 1 1 1.04 1.08L5.612 9.25H16.25A.75.75 0 0 1 17 10Z" clip-rule="evenodd" /></svg>
+      </button>
+      <button type="button" class="icon-btn max-md:hidden" (click)="onChatListToggle()" title="Toggle chat list">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
           @if (showChatList()) {
             <path fill-rule="evenodd" d="M4.25 2A2.25 2.25 0 0 0 2 4.25v11.5A2.25 2.25 0 0 0 4.25 18h11.5A2.25 2.25 0 0 0 18 15.75V4.25A2.25 2.25 0 0 0 15.75 2H4.25ZM7 3.5h8.75a.75.75 0 0 1 .75.75v11.5a.75.75 0 0 1-.75.75H7v-13Zm4.47 4.22a.75.75 0 0 0-1.06 1.06L11.63 10l-1.22 1.22a.75.75 0 1 0 1.06 1.06l1.75-1.75a.75.75 0 0 0 0-1.06l-1.75-1.75Z" clip-rule="evenodd" transform="matrix(-1 0 0 1 20 0)" />
@@ -187,7 +191,7 @@
     </div>
   }
 
-  <section class="min-w-0 flex-1">
+  <section class="min-w-0 flex-1" [ngClass]="{ 'max-md:hidden': !selectedChat() }">
     @if (selectedChat()) {
       <app-chat class="block h-full"></app-chat>
     } @else {
