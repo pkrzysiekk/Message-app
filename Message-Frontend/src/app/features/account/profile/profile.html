@@ -1,112 +1,100 @@
-<div class="flex min-h-full min-w-full items-center justify-center truncate">
-  <div class="mt-8 w-3/5 border-2 border-(--brilliant-azure) backdrop-blur-xs">
-    <div class="grid max-h-full grid-cols-1 justify-center py-4">
-      <div class="flex items-center justify-center">
-        <div class="group relative">
-          <img
-            class="aspect-square w-50 rounded-full sm:w-30 md:w-80 lg:w-100 xl:w-120"
-            [src]="(userService.localUser()?.avatar | imageParse) ?? 'https://pic.re/image'"
-          />
-          <div
-            class="absolute inset-0 rounded-full bg-black/50 opacity-0 transition group-hover:opacity-100"
-          ></div>
-          <button
-            class="tanstition absolute inset-0 flex cursor-pointer items-center justify-center opacity-0 group-hover:opacity-100"
-            (click)="fileInput.click()"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              class="size-20 fill-(--brilliant-azure) stroke-(--brilliant-azure) dark:fill-amber-50 dark:stroke-amber-50"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M12 3.75a.75.75 0 0 1 .75.75v6.75h6.75a.75.75 0 0 1 0 1.5h-6.75v6.75a.75.75 0 0 1-1.5 0v-6.75H4.5a.75.75 0 0 1 0-1.5h6.75V4.5a.75.75 0 0 1 .75-.75Z"
-                clip-rule="evenodd"
-              />
-            </svg>
-          </button>
-          <input
-            #fileInput
-            type="file"
-            accept="image/*"
-            class="hidden"
-            (change)="onFileSelected($event)"
-          />
-        </div>
-      </div>
-      <div
-        class="flex flex-col items-center justify-center gap-5 truncate py-6 text-3xl text-(--brilliant-azure) dark:text-amber-50"
-      >
-        <h1 class="p-3 text-3xl md:text-3xl">Account Information</h1>
-        <p class="font-bold">Username</p>
-        <span class="italic"> {{ userService.localUser()?.username }}</span>
-        <p class="font-bold">E-mail</p>
-        <span class="italic">{{ userService.localUser()?.email }}</span>
-        <button class="auth-button w-1/2 text-sm text-wrap md:text-xl" (click)="showEmailForm()">
-          Change e-mail
+<div class="page max-w-2xl">
+  <h1 class="page-title mb-6">Your profile</h1>
+
+  <div class="panel overflow-hidden">
+    <div class="relative h-28 bg-linear-to-r from-azure/40 via-ink-700/40 to-mint/30"></div>
+    <div class="flex flex-col items-center px-6 pb-8 sm:flex-row sm:items-end sm:gap-6">
+      <div class="group relative -mt-14 shrink-0">
+        <img
+          class="avatar size-28 ring-4 ring-ink-900"
+          [src]="(userService.localUser()?.avatar | imageParse) ?? 'pic_placeholder.png'"
+          alt=""
+        />
+        <button
+          type="button"
+          class="absolute inset-0 flex cursor-pointer flex-col items-center justify-center rounded-full bg-ink-950/70 text-xs font-semibold opacity-0 transition-opacity group-hover:opacity-100"
+          (click)="fileInput.click()"
+          title="Change avatar"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="mb-1 size-6">
+            <path fill-rule="evenodd" d="M1 8a2 2 0 0 1 2-2h.93a2 2 0 0 0 1.664-.89l.812-1.22A2 2 0 0 1 8.07 3h3.86a2 2 0 0 1 1.664.89l.812 1.22A2 2 0 0 0 16.07 6H17a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8Zm13.5 3a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM10 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clip-rule="evenodd" />
+          </svg>
+          Change
         </button>
-        @if (showEmailChange()) {
-          <div class="flex flex-col">
-            <input
-              class="auth-input w-full text-2xl"
-              type="email"
-              placeholder="E-mail"
-              [field]="changeEmailForm.email"
-            />
+        <input #fileInput type="file" accept="image/*" class="hidden" (change)="onFileSelected($event)" />
+      </div>
+      <div class="mt-4 min-w-0 text-center sm:mt-0 sm:pb-1 sm:text-left">
+        <h2 class="truncate text-2xl font-bold">{{ userService.localUser()?.username }}</h2>
+        <p class="truncate text-sm text-muted">{{ userService.localUser()?.email }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel mt-6 divide-y divide-line">
+    <div class="p-5">
+      <div class="flex items-center gap-4">
+        <div class="min-w-0 flex-1">
+          <p class="section-title">E-mail</p>
+          <p class="mt-1 truncate font-medium">{{ userService.localUser()?.email }}</p>
+        </div>
+        <button type="button" class="btn btn-secondary" (click)="showEmailForm()">
+          {{ showEmailChange() ? 'Cancel' : 'Change' }}
+        </button>
+      </div>
+      @if (showEmailChange()) {
+        <form class="mt-4 flex animate-fade-in flex-col gap-3 sm:flex-row sm:items-start" (submit)="$event.preventDefault(); onEmailChange()">
+          <div class="flex-1">
+            <input class="input" type="email" placeholder="New e-mail" [field]="changeEmailForm.email" />
             @if (changeEmailForm.email().invalid() && changeEmailForm.email().touched()) {
-              <div class="auth-errors text-xl">
+              <div class="field-error">
                 @for (error of changeEmailForm.email().errors(); track error) {
                   <p>{{ error.message }}</p>
                 }
               </div>
             }
-            <button class="auth-button mx-auto" (click)="onEmailChange()">Submit</button>
           </div>
-        }
+          <button type="submit" class="btn btn-primary">Save e-mail</button>
+        </form>
+      }
+    </div>
 
-        <button (click)="showPasswordForm()" class="auth-button w-1/2 text-sm text-wrap md:text-xl">
-          Change password
+    <div class="p-5">
+      <div class="flex items-center gap-4">
+        <div class="min-w-0 flex-1">
+          <p class="section-title">Password</p>
+          <p class="mt-1 font-medium tracking-widest text-muted">••••••••</p>
+        </div>
+        <button type="button" class="btn btn-secondary" (click)="showPasswordForm()">
+          {{ showPasswordChange() ? 'Cancel' : 'Change' }}
         </button>
-        @if (showPasswordChange()) {
-          <div class="flex flex-col items-center justify-center">
-            <input
-              class="auth-input text-2xl"
-              type="password"
-              [field]="changePasswordForm.oldPassword"
-              placeholder="Old password"
-            />
-            @if (
-              changePasswordForm.oldPassword().invalid() &&
-              changePasswordForm.oldPassword().touched()
-            ) {
-              <div class="auth-errors text-xl">
-                @for (error of changePasswordForm.newPassword().errors(); track error) {
-                  <p>{{ error.message }}</p>
-                }
-              </div>
-            }
-            <input
-              class="auth-input text-2xl"
-              type="password"
-              [field]="changePasswordForm.newPassword"
-              placeholder="New password"
-            />
-            @if (
-              changePasswordForm.newPassword().invalid() &&
-              changePasswordForm.newPassword().touched()
-            ) {
-              <div class="auth-errors text-xl">
-                @for (error of changePasswordForm.newPassword().errors(); track error) {
-                  <p>{{ error.message }}</p>
-                }
-              </div>
-            }
-            <button class="auth-button" (click)="onPasswordChange()">Submit</button>
-          </div>
-        }
       </div>
+      @if (showPasswordChange()) {
+        <form class="mt-4 flex animate-fade-in flex-col gap-3" (submit)="$event.preventDefault(); onPasswordChange()">
+          <div>
+            <input class="input" type="password" placeholder="Current password" autocomplete="current-password" [field]="changePasswordForm.oldPassword" />
+            @if (changePasswordForm.oldPassword().invalid() && changePasswordForm.oldPassword().touched()) {
+              <div class="field-error">
+                @for (error of changePasswordForm.oldPassword().errors(); track error) {
+                  <p>{{ error.message }}</p>
+                }
+              </div>
+            }
+          </div>
+          <div>
+            <input class="input" type="password" placeholder="New password" autocomplete="new-password" [field]="changePasswordForm.newPassword" />
+            @if (changePasswordForm.newPassword().invalid() && changePasswordForm.newPassword().touched()) {
+              <div class="field-error">
+                @for (error of changePasswordForm.newPassword().errors(); track error) {
+                  <p>{{ error.message }}</p>
+                }
+              </div>
+            }
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" class="btn btn-primary">Save password</button>
+          </div>
+        </form>
+      }
     </div>
   </div>
 </div>

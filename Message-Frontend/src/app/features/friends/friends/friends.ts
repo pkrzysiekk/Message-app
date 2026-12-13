@@ -1,12 +1,10 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { forkJoin, Observable, of } from 'rxjs';
 import { FriendsService } from '../../../core/services/friends/friends-service';
-import { FriendsInvitation } from '../../../core/DTO/friendsInvitation';
-import { error } from 'console';
 import { UserService } from '../../../core/services/user/user-service';
 import { User } from '../../../core/models/user';
-import { forkJoin } from 'rxjs';
 import { ImageParsePipe } from '../../../shared/pipes/image-parse-pipe/image-parse-pipe';
-import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-friends',
@@ -17,71 +15,93 @@ import { RouterLink } from '@angular/router';
 export class Friends {
   private friendsService = inject(FriendsService);
   private userService = inject(UserService);
-  userId = this.userService.localUser()?.id.toString();
-  private inviterIds = signal<string[]>([]);
   friends = signal<User[]>([]);
   inviters = signal<User[]>([]);
   showInvites = signal<boolean>(true);
-
-  fetchFriends() {
-    this.friendsService.getUsersFromFriends().subscribe({
-      next: (fetched) => {
-        console.log(fetched);
-        this.friends.set(fetched);
-      },
-    });
-  }
-
-  fetchInvites() {
-    this.inviters.set([]);
-    this.friendsService.getPendingInvites().subscribe({
-      next: (invites) => {
-        const ids = invites.map((invite) =>
-          invite.userId === this.userId ? invite.friendId : invite.userId!,
-        );
-        ids.map((id) => {
-          this.userService.getUser(parseInt(id)).subscribe((user) => {
-            this.inviters.update((list) => {
-              return [...list, user];
-            });
-          });
-        });
-      },
-    });
-  }
+  loaded = signal(false);
+  /** Ids with a request in flight, so their buttons are disabled. */
+  busyIds = signal<Set<number>>(new Set());
+  /** Friend waiting for the user to confirm removal. */
+  confirmRemoveId = signal<number | null>(null);
 
   constructor() {
     this.fetchFriends();
     this.fetchInvites();
+  }
 
-    effect(() => {
-      this.inviterIds().map((inv) => {
-        this.userService.getUser(parseInt(inv)).subscribe((user) => {
-          this.inviters.update((list) => {
-            return [...list, user];
-          });
+  fetchFriends() {
+    this.friendsService.getUsersFromFriends().subscribe({
+      next: (fetched) => {
+        this.friends.set(fetched ?? []);
+        this.loaded.set(true);
+      },
+      error: () => this.loaded.set(true),
+    });
+  }
+
+  fetchInvites() {
+    this.friendsService.getPendingInvites().subscribe({
+      next: (invites) => {
+        const me = this.userService.localUser()?.id;
+        // The other side of each invitation is the person who invited us.
+        const ids = [
+          ...new Set(
+            (invites ?? []).map((inv) =>
+              Number(inv.userId) === me ? Number(inv.friendId) : Number(inv.userId),
+            ),
+          ),
+        ];
+        if (!ids.length) {
+          this.inviters.set([]);
+          return;
+        }
+        forkJoin(ids.map((id) => this.userService.getUser(id))).subscribe({
+          next: (users) => this.inviters.set(users),
         });
-      });
-    });
-  }
-  onAccept(friendId: number) {
-    this.friendsService.acceptInvite(friendId).subscribe(() => {
-      this.fetchInvites();
-      this.fetchFriends();
-    });
-  }
-  onReject(friendId: number) {
-    this.friendsService.declineInvite(friendId).subscribe(() => {
-      this.fetchInvites();
-      this.fetchFriends();
-    });
-  }
-  onRemove(friendId: number) {
-    this.friendsService.removeFriend(friendId).subscribe({
-      next: () => {
-        this.fetchFriends();
       },
     });
+  }
+
+  isBusy(id: number) {
+    return this.busyIds().has(id);
+  }
+
+  private run(id: number, action: Observable<unknown>, after: () => void) {
+    if (this.isBusy(id)) return;
+    this.busyIds.update((s) => new Set(s).add(id));
+    const done = () =>
+      this.busyIds.update((s) => {
+        const next = new Set(s);
+        next.delete(id);
+        return next;
+      });
+    action.subscribe({
+      next: () => {
+        done();
+        after();
+      },
+      error: () => done(),
+    });
+  }
+
+  onAccept(friendId: number) {
+    this.run(friendId, this.friendsService.acceptInvite(friendId), () => {
+      this.fetchInvites();
+      this.fetchFriends();
+    });
+  }
+
+  onReject(friendId: number) {
+    this.run(friendId, this.friendsService.declineInvite(friendId), () => this.fetchInvites());
+  }
+
+  onRemove(friendId: number) {
+    if (this.confirmRemoveId() !== friendId) {
+      this.confirmRemoveId.set(friendId);
+      return;
+    }
+    this.confirmRemoveId.set(null);
+    this.run(friendId, this.friendsService.removeFriend(friendId), () => this.fetchFriends());
   }
 
   onInviteListCollapse() {

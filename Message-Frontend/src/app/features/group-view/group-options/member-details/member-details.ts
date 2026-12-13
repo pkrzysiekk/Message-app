@@ -36,8 +36,11 @@ export class MemberDetails {
 
   fetchUserRole() {
     effect(() => {
+      const groupId = this.selectedGroup()?.groupId;
+      const userId = this.selectedUser()?.id;
+      if (groupId == null || userId == null) return;
       this.groupService
-        .getUserRoleInGroup(this.selectedGroup()?.groupId!, this.selectedUser()?.id!)
+        .getUserRoleInGroup(groupId, userId)
         .subscribe({
           next: (role) => {
             console.log(role);
@@ -71,6 +74,7 @@ export class MemberDetails {
             this.selectedUser()?.id!,
             this.selectedGroup()?.groupId!,
           );
+          this.groupService.membersVersion.update((v) => v + 1);
           this.onModalClose();
         },
       });
@@ -81,11 +85,12 @@ export class MemberDetails {
       .removeUser(this.selectedUser()?.id!, this.selectedGroup()?.groupId!)
       .subscribe({
         next: () => {
-          this.messageService.sendUserRemovedEvent(
-            this.selectedUser()?.id!,
-            this.selectedGroup()?.groupId!,
-          );
+          const groupId = this.selectedGroup()?.groupId!;
+          const leftGroup = this.selectedUser()?.id == this.userService.localUser()?.id;
+          this.messageService.sendUserRemovedEvent(this.selectedUser()?.id!, groupId);
           this.onModalClose();
+          if (leftGroup) this.groupService.forgetGroup(groupId);
+          else this.groupService.membersVersion.update((v) => v + 1);
         },
       });
   }

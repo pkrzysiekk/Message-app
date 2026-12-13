@@ -1,47 +1,31 @@
-<div class="pop-up-bg">
-  <div class="pop-up-body">
-    <h1 class="w-full text-center text-3xl">{{ selectedUser()?.username }}</h1>
-    <div class="grid grid-cols-2">
-      <img [src]="selectedUser()?.avatar | imageParse" class="aspect-square w-30 rounded-full" />
-      <div class="flex h-full w-full">
-        <div class="flex w-full flex-col">
-          <select
-            (change)="onRoleSelection($event)"
-            class="appearance-none rounded-md border border-gray-700 bg-gray-800 px-4 py-2 text-lg text-white focus:ring-2 focus:ring-(--brilliant-azure) focus:outline-none"
-          >
-            @for (role of chatTypeOptions; track role.value) {
-              <option [value]="role.value" [selected]="role.value == fetchedUserRole()">
-                {{ GroupRole[role.value] }}
-              </option>
-            }
-          </select>
-          <div class="flex w-full flex-col items-center justify-center">
-            @if (
-              groupService.isUserWithElevatedPrivileges() &&
-              !(userService.localUser()?.id == selectedUser()?.id)
-            ) {
-              <button class="submit-btn w-fit p-2 text-lg" (click)="onRoleUpdate()">
-                Update Role
-              </button>
-
-              <button
-                class="submit-btn w-fit bg-(--burgundy) p-2 text-lg text-amber-50 transition-all hover:bg-red-600"
-                (click)="onUserRemoval()"
-              >
-                Remove from group
-              </button>
-            } @else if (userService.localUser()?.id == selectedUser()?.id) {
-              <button
-                class="submit-btn w-fit bg-(--burgundy) p-2 text-lg text-amber-50 transition-all hover:bg-red-600"
-                (click)="onUserRemoval()"
-              >
-                Leave group
-              </button>
-            }
-          </div>
-        </div>
-      </div>
-      <span class="close-pop-up-btn" (click)="onModalClose()"> ✕ </span>
+<div class="modal-backdrop">
+  <div class="modal max-w-sm">
+    <button type="button" class="modal-close" (click)="onModalClose()" title="Close"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg></button>
+    <div class="flex flex-col items-center text-center">
+      <img [src]="(selectedUser()?.avatar | imageParse) ?? 'pic_placeholder.png'" class="avatar size-24" alt="" />
+      <h2 class="mt-3 text-xl font-bold">{{ selectedUser()?.username }}</h2>
     </div>
+    <div>
+      <label class="label">Role in group</label>
+      <select
+        (change)="onRoleSelection($event)"
+        class="select"
+        [disabled]="!groupService.isUserWithElevatedPrivileges() || userService.localUser()?.id == selectedUser()?.id"
+      >
+        @for (role of chatTypeOptions; track role.value) {
+          <option [value]="role.value" [selected]="role.value == fetchedUserRole()">
+            {{ GroupRole[role.value] }}
+          </option>
+        }
+      </select>
+    </div>
+    @if (groupService.isUserWithElevatedPrivileges() && !(userService.localUser()?.id == selectedUser()?.id)) {
+      <div class="flex flex-col gap-2">
+        <button type="button" class="btn btn-primary btn-block" (click)="onRoleUpdate()">Update role</button>
+        <button type="button" class="btn btn-danger btn-block" (click)="onUserRemoval()">Remove from group</button>
+      </div>
+    } @else if (userService.localUser()?.id == selectedUser()?.id) {
+      <button type="button" class="btn btn-danger btn-block" (click)="onUserRemoval()">Leave group</button>
+    }
   </div>
 </div>

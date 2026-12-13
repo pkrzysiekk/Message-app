@@ -1,3 +1,4 @@
+import { httpErrorMessage } from '../../../shared/utils/http-error-message';
 import { Component, inject, signal } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
@@ -33,7 +34,7 @@ export class Register {
     email: '',
   });
 
-  registerError = signal<HttpErrorResponse | null>(null);
+  registerError = signal<string | null>(null);
 
   isLoading = signal<boolean>(false);
 
@@ -59,7 +60,7 @@ export class Register {
     required(schemaPath.email, { message: this.requiredFieldErrorMessage });
     email(schemaPath.email, { message: this.wrongEmailFormatErrorMessage });
     minLength(schemaPath.username, this.requiredUsernameLength, {
-      message: this.usernameTooLongErrorMessage,
+      message: this.usernameLengthTooShortErrorMessage,
     });
     minLength(schemaPath.password, this.requiredPasswordLength, {
       message: this.passwordLengthTooShortErrorMessage,
@@ -88,6 +89,7 @@ export class Register {
   onRegister = () => {
     if (this.registerForm().invalid()) return;
     this.isLoading.set(true);
+    this.registerError.set(null);
     this.authService
       .register({
         username: this.registerModel().username,
@@ -95,6 +97,6 @@ export class Register {
         email: this.registerModel().email,
       })
       .pipe(finalize(() => this.isLoading.set(false)))
-      .subscribe({ error: (e: HttpErrorResponse) => this.registerError.set(e.error) });
+      .subscribe({ error: (e: HttpErrorResponse) => this.registerError.set(httpErrorMessage(e)) });
   };
 }

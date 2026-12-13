@@ -1,90 +1,124 @@
-<div
-  class="grid h-full w-full bg-(--prussian-blue)/60 transition-all duration-300"
-  [class.grid-cols-[1fr_10fr]]="showGroupList()"
-  [class.grid-cols-[0fr_1fr]]="!showGroupList()"
->
-  <aside class="flex min-h-full flex-col border-r p-4">
-    <button (click)="onGroupListClick()">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        class="mx-auto size-6 cursor-pointer fill-amber-50 transition-all hover:rotate-10 hover:shadow-gray-700"
-      >
-        <path
-          fill-rule="evenodd"
-          d="M3 6.75A.75.75 0 0 1 3.75 6h16.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 6.75ZM3 12a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 12Zm0 5.25a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z"
-          clip-rule="evenodd"
-        />
-      </svg>
-    </button>
-    @if (showGroupList()) {
-      <ul
-        class="flex max-h-3/4 max-w-60 flex-col gap-1 overflow-x-hidden overflow-y-scroll scroll-smooth"
-      >
-        @for (group of groups(); track group.groupId) {
-          <li
-            (click)="onSelectedGroup(group)"
-            class="group flex cursor-pointer items-center rounded-md px-3 py-2 text-lg font-medium text-wrap text-gray-300 transition-colors hover:bg-gray-700/60 hover:text-white"
-            [class.bg-gray-700]="selectedGroup()?.groupId === group.groupId"
-            [class.text-white]="selectedGroup()?.groupId === group.groupId"
-          >
-            <span
-              class="truncate"
-              [class.font-extrabold]="group.hasNewMessages"
-              [class.underline]="group.hasNewMessages"
-              >{{ group.groupName }}</span
-            >
-          </li>
-        }
-      </ul>
-
-      <div class="flex flex-col items-center justify-center">
-        <button (click)="onShowCreateGroupForm()">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            class="size-10 cursor-pointer fill-white hover:fill-(--brilliant-azure)"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25ZM12.75 9a.75.75 0 0 0-1.5 0v2.25H9a.75.75 0 0 0 0 1.5h2.25V15a.75.75 0 0 0 1.5 0v-2.25H15a.75.75 0 0 0 0-1.5h-2.25V9Z"
-              clip-rule="evenodd"
-            />
+<div class="flex h-full w-full gap-3 sm:gap-4">
+  <aside
+    class="panel flex shrink-0 flex-col overflow-hidden transition-[width] duration-300"
+    [class.w-64]="showGroupList()"
+    [class.w-18]="!showGroupList()"
+  >
+    <div
+      class="flex h-14 shrink-0 items-center gap-2 border-b border-line"
+      [class.px-3.5]="showGroupList()"
+      [class.justify-center]="!showGroupList()"
+    >
+      <button type="button" class="icon-btn" (click)="onGroupListClick()" title="Toggle group list">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+          <path fill-rule="evenodd" d="M3 6.75A.75.75 0 0 1 3.75 6h16.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 6.75ZM3 12a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 12Zm0 5.25a.75.75 0 0 1 .75-.75h16.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd" />
+        </svg>
+      </button>
+      @if (showGroupList()) {
+        <span class="section-title flex-1 truncate">Groups</span>
+        <button type="button" class="icon-btn" (click)="onShowCreateGroupForm()" title="Create group">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
           </svg>
         </button>
-        @if (showCreateForm()) {
-          <div class="pop-up-bg">
-            <div class="pop-up-body">
-              <span class="close-pop-up-btn" (click)="onShowCreateGroupForm()">X</span>
-              <div class="flex flex-col gap-1.5">
-                <span class="mb-0.5 w-full text-xl text-amber-50">Create New Group</span>
-                <input
-                  [field]="createGroupForm.groupName"
-                  type="text"
-                  placeholder="Group Name"
-                  class="pop-up-input"
-                />
-                @if (
-                  createGroupForm.groupName().invalid() && createGroupForm.groupName().touched()
-                ) {
-                  @for (error of createGroupForm.groupName().errors(); track error.kind) {
-                    <span class="text-sm text-red-500">{{ error.message }}</span>
-                  }
-                }
-                <button class="submit-btn" (click)="onGroupCreate()">Create</button>
-              </div>
-            </div>
-          </div>
+      }
+    </div>
+
+    <ul
+      class="flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto"
+      [class.p-2.5]="showGroupList()"
+      [class.px-2]="!showGroupList()"
+      [class.py-2.5]="!showGroupList()"
+    >
+      @for (group of groups(); track group.groupId) {
+        <li
+          (click)="onSelectedGroup(group)"
+          class="list-row relative"
+          [class.px-2]="showGroupList()"
+          [class.justify-center]="!showGroupList()"
+          [class.px-0]="!showGroupList()"
+          [class.list-row-active]="selectedGroup()?.groupId === group.groupId"
+          [title]="group.groupName"
+        >
+          <span class="initial-avatar size-9">{{ group.groupName.charAt(0) }}</span>
+          @if (showGroupList()) {
+            <span class="flex-1 truncate" [class.font-bold]="group.hasNewMessages" [class.text-fg]="group.hasNewMessages">
+              {{ group.groupName }}
+            </span>
+          }
+          @if (group.hasNewMessages) {
+            <span
+              class="status-dot bg-mint shadow-[0_0_10px] shadow-mint/70"
+              [class.absolute]="!showGroupList()"
+              [class.top-1.5]="!showGroupList()"
+              [class.right-1.5]="!showGroupList()"
+            ></span>
+          }
+        </li>
+      } @empty {
+        @if (showGroupList()) {
+          <li class="empty-state px-2 py-8">
+            <p>No groups yet.</p>
+            <button type="button" class="btn btn-secondary btn-sm" (click)="onShowCreateGroupForm()">Create one</button>
+          </li>
         }
+      }
+    </ul>
+
+    @if (!showGroupList()) {
+      <div class="flex justify-center border-t border-line py-2.5">
+        <button type="button" class="icon-btn size-10" (click)="onShowCreateGroupForm()" title="Create group">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
+          </svg>
+        </button>
       </div>
     }
   </aside>
 
-  <main class="min-h-full w-full justify-self-center overflow-y-auto shadow-2xl">
+  @if (showCreateForm()) {
+    <div class="modal-backdrop">
+      <form class="modal" (submit)="$event.preventDefault(); onGroupCreate()">
+        <button type="button" class="modal-close" (click)="onShowCreateGroupForm()" title="Close">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg>
+        </button>
+        <div>
+          <h2 class="modal-title">Create a group</h2>
+          <p class="mt-1 text-sm text-muted">Groups hold chats for you and your friends.</p>
+        </div>
+        <div>
+          <label class="label">Group name</label>
+          <input [field]="createGroupForm.groupName" type="text" placeholder="e.g. Weekend crew" class="input" />
+          @if (createGroupForm.groupName().invalid() && createGroupForm.groupName().touched()) {
+            <div class="field-error">
+              @for (error of createGroupForm.groupName().errors(); track error.kind) {
+                <span>{{ error.message }}</span>
+              }
+            </div>
+          }
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="onShowCreateGroupForm()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create group</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  <section class="min-w-0 flex-1">
     @if (selectedGroup()) {
-      <app-group></app-group>
+      <app-group class="block h-full"></app-group>
+    } @else {
+      <div class="panel flex h-full items-center justify-center">
+        <div class="empty-state">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M4.913 2.658c2.075-.27 4.19-.408 6.337-.408 2.147 0 4.262.139 6.337.408 1.922.25 3.291 1.861 3.405 3.727a4.403 4.403 0 0 0-1.032-.211 50.89 50.89 0 0 0-8.42 0c-2.358.196-4.04 2.19-4.04 4.434v4.286a4.47 4.47 0 0 0 2.433 3.984L7.28 21.53A.75.75 0 0 1 6 21v-4.03a48.527 48.527 0 0 1-1.087-.128C2.905 16.58 1.5 14.833 1.5 12.862V6.638c0-1.97 1.405-3.718 3.413-3.979Z" />
+            <path d="M15.75 7.5c-1.376 0-2.739.057-4.086.169C10.124 7.797 9 9.103 9 10.609v4.285c0 1.507 1.128 2.814 2.67 2.94 1.243.102 2.5.157 3.768.165l2.782 2.781a.75.75 0 0 0 1.28-.53v-2.39l.33-.026c1.542-.125 2.67-1.433 2.67-2.94v-4.286c0-1.505-1.125-2.811-2.664-2.94A49.392 49.392 0 0 0 15.75 7.5Z" />
+          </svg>
+          <p class="font-semibold text-fg">Pick a group</p>
+          <p>Choose a group on the left or create a new one.</p>
+        </div>
+      </div>
     }
-  </main>
+  </section>
 </div>

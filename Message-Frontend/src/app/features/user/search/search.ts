@@ -1,12 +1,13 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, model, signal } from '@angular/core';
-import { FormsModule, NgModel } from '@angular/forms';
-import { Field, form } from '@angular/forms/signals';
-import { debounceTime } from 'rxjs';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { catchError, debounceTime, distinctUntilChanged, of, Subject, switchMap } from 'rxjs';
 import { User } from '../../../core/models/user';
+import { UserService } from '../../../core/services/user/user-service';
 import { ImageParsePipe } from '../../../shared/pipes/image-parse-pipe/image-parse-pipe';
 import { ClickedOutside } from '../../../shared/directives/clicked-outside/clicked-outside';
-import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-search',
@@ -15,23 +16,45 @@ import { RouterLink } from '@angular/router';
   styleUrl: './search.css',
 })
 export class Search {
-  http = inject(HttpClient);
+  private http = inject(HttpClient);
+  private userService = inject(UserService);
+  /** Compact mode hides the page heading (used inside the user profile page). */
+  compact = input(false);
+
   searchTerm = '';
-  fetchedUsers = model<User[]>([]);
-  deleteFetchedUsers = () => {
-    this.fetchedUsers.set([]);
-  };
-  onSearch = () => {
-    if (!this.searchTerm) {
-      this.fetchedUsers.set([]);
-      return;
-    }
-    const reqUrl = `https://localhost/api/user?term=${this.searchTerm}`;
-    this.http
-      .get<User[]>(reqUrl)
-      .pipe(debounceTime(1000))
-      .subscribe((resp) => {
-        this.fetchedUsers.set(resp);
+  private term$ = new Subject<string>();
+  private results = signal<User[]>([]);
+  searched = signal(false);
+  isOpen = signal(false);
+
+  /** Results without the logged-in user. */
+  fetchedUsers = computed(() => {
+    const me = this.userService.localUser()?.id;
+    return this.results().filter((u) => u.id !== me);
+  });
+
+  constructor() {
+    this.term$
+      .pipe(
+        debounceTime(250),
+        distinctUntilChanged(),
+        switchMap((term) =>
+          term
+            ? this.http
+                .get<User[]>(`https://localhost:5000/api/user?term=${encodeURIComponent(term)}`)
+                .pipe(catchError(() => of([] as User[])))
+            : of(null),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((users) => {
+        this.results.set(users ?? []);
+        this.searched.set(users !== null);
+        this.isOpen.set(users !== null);
       });
-  };
+  }
+
+  onSearch = () => this.term$.next(this.searchTerm.trim());
+
+  deleteFetchedUsers = () => this.isOpen.set(false);
 }

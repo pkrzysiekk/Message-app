@@ -52,7 +52,6 @@ export class ChatComponent {
 
   chatMessages = computed(() => {
     const allMessages = [...this.messages(), ...this.messagesFromHub()];
-    console.log(allMessages);
 
     const uniqueMessagesMap = new Map<number, Message>();
     allMessages.forEach((m) => {
@@ -90,12 +89,18 @@ export class ChatComponent {
     });
   }
 
+  private lastReportedMessageId: number | null = null;
+
   handleUserChatInfoUpdate() {
     effect(() => {
       const chat = this.selectedChat();
       if (!chat) return;
-      if (this.chatMessages().length == 0) return;
-      const lastMessage = this.chatMessages()[this.chatMessages().length - 1];
+      const list = this.chatMessages();
+      if (list.length == 0) return;
+      const lastMessage = list[list.length - 1];
+      // Only report when the newest message actually changed.
+      if (lastMessage.messageId === this.lastReportedMessageId) return;
+      this.lastReportedMessageId = lastMessage.messageId ?? null;
       this.chatService.updateUserChatInfo(lastMessage).subscribe();
     });
   }
@@ -133,9 +138,14 @@ export class ChatComponent {
       });
   }
 
+  isLoadingOlder = signal(false);
+  hasOlderMessages = signal(true);
+
   onScroll() {
     const el = this.chatContainer.nativeElement;
-    if (el.scrollTop !== 0) return;
+    if (el.scrollTop > 40 || this.isLoadingOlder() || !this.hasOlderMessages()) return;
+    if (!this.chatMessages().length) return;
+    this.isLoadingOlder.set(true);
 
     const oldHeight = el.scrollHeight;
     const oldScrollTop = el.scrollTop;
@@ -145,17 +155,19 @@ export class ChatComponent {
     this.messageService
       .getChatMessages(this.selectedChat()!.id!, this.paginationPageSize(), lastMessage?.sentAt)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((msgs) => {
+      .subscribe({
+        error: () => this.isLoadingOlder.set(false),
+        next: (msgs) => {
+        this.isLoadingOlder.set(false);
+        if (msgs.length < this.paginationPageSize()) this.hasOlderMessages.set(false);
         if (!msgs.length) return;
 
         this.messages.update((list) => [...msgs, ...list]);
-        setTimeout(() => {
-          console.log(this.messages());
-        }, 0);
         requestAnimationFrame(() => {
           const newHeight = el.scrollHeight;
           el.scrollTop = oldScrollTop + (newHeight - oldHeight);
         });
+        },
       });
   }
 
@@ -184,15 +196,22 @@ export class ChatComponent {
   messageToSendModel = model({ message: '' });
   messageToSendForm = form(this.messageToSendModel, (schema) => required(schema.message));
 
+  sendError = signal<string | null>(null);
+  /** Files are sent through SignalR (5 MB limit) as base64, which adds ~33%. */
+  readonly maxFileSizeBytes = 3.5 * 1024 * 1024;
+
   onSend() {
-    if (this.messageToSendForm().invalid()) return;
+    const text = this.messageToSendModel().message.trim();
+    const chat = this.selectedChat();
+    if (!text || !chat) return;
 
-    this.messageService.sendTextMessage(
-      this.messageToSendModel().message,
-      this.selectedChat()!.id!,
-    );
-
+    this.sendError.set(null);
     this.messageToSendModel.set({ message: '' });
+    this.messageService.sendTextMessage(text, chat.id!).catch(() => {
+      // Give the text back so the user doesn't lose it.
+      if (!this.messageToSendModel().message) this.messageToSendModel.set({ message: text });
+      this.sendError.set("Message wasn't sent. Check your connection and try again.");
+    });
   }
 
   onSendByKey(event: KeyboardEvent) {
@@ -204,9 +223,20 @@ export class ChatComponent {
 
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    if (!input.files?.length) return;
+    const file = input.files?.[0];
+    // Reset so picking the same file again still triggers (change).
+    input.value = '';
+    const chat = this.selectedChat();
+    if (!file || !chat) return;
 
-    this.messageService.sendFile(input.files[0], this.selectedChat()!.id!);
+    this.sendError.set(null);
+    if (file.size > this.maxFileSizeBytes) {
+      this.sendError.set('File is too large (max 3.5 MB).');
+      return;
+    }
+    this.messageService.sendFile(file, chat.id!).catch(() => {
+      this.sendError.set("File wasn't sent. Check your connection and try again.");
+    });
   }
 
   isImage(message: Message) {
@@ -218,6 +248,10 @@ export class ChatComponent {
     this.messagesFromHub.set([]);
     this.userAvatars.set(new Map());
     this.paginationPage.set(1);
+    this.hasOlderMessages.set(true);
+    this.isLoadingOlder.set(false);
+    this.sendError.set(null);
+    this.lastReportedMessageId = null;
   }
 
   scrollToBottom() {
@@ -245,12 +279,45 @@ export class ChatComponent {
     return message.senderId == this.userService.localUser()?.id;
   }
 
+  /** Messages from the same sender within this window are shown as one group. */
+  private readonly messageGroupWindowMs = 5 * 60 * 1000;
+
+  private isSameGroup(a?: Message, b?: Message) {
+    if (!a || !b || a.senderId !== b.senderId || !a.sentAt || !b.sentAt) return false;
+    if (!this.isSameDay(a.sentAt, b.sentAt)) return false;
+    const diff = Math.abs(new Date(b.sentAt).getTime() - new Date(a.sentAt).getTime());
+    return diff < this.messageGroupWindowMs;
+  }
+
+  private isSameDay(a: string, b: string) {
+    return new Date(a).toDateString() === new Date(b).toDateString();
+  }
+
+  isGroupStart(index: number) {
+    const list = this.chatMessages();
+    return !this.isSameGroup(list[index - 1], list[index]);
+  }
+
+  isGroupEnd(index: number) {
+    const list = this.chatMessages();
+    return !this.isSameGroup(list[index], list[index + 1]);
+  }
+
+  /** True when the message starts a new calendar day (shows a date divider above it). */
+  isNewDay(index: number) {
+    const list = this.chatMessages();
+    const prev = list[index - 1];
+    const cur = list[index];
+    if (!cur?.sentAt) return false;
+    return !prev?.sentAt || !this.isSameDay(prev.sentAt, cur.sentAt);
+  }
+
   canModifyMessage(message: Message) {
     const notDeleted = message.status !== 3;
     const userRole = this.groupService.selectedUserGroupRole();
     const userId = this.userService.localUser()?.id;
     const userHasAdminRole = userRole === 1 || userRole === 2;
-    const userIsSender = message.messageId == userId;
+    const userIsSender = message.senderId != null && message.senderId == userId;
     return (userHasAdminRole || userIsSender) && notDeleted;
   }
 

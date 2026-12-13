@@ -1,30 +1,39 @@
-<div class="z-20 flex h-auto min-w-screen justify-center">
-  <div class="search-container relative">
+<div class="mx-auto w-full max-w-xl">
+  @if (!compact()) {
+    <div class="mb-6 pt-4 text-center sm:pt-10">
+      <h1 class="page-title">Find people</h1>
+      <p class="mt-1 text-sm text-muted">Search by username and send a friend invite.</p>
+    </div>
+  }
+  <div class="relative" (appClickedOutside)="deleteFetchedUsers()">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 20 20"
+      fill="currentColor"
+      class="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-muted"
+    >
+      <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
+    </svg>
     <input
       type="text"
-      class="search-input"
-      placeholder="Find new friends!"
+      class="input input-lg rounded-2xl bg-surface pl-12 shadow-(--shadow-panel)"
+      placeholder="Search people by username…"
       [(ngModel)]="searchTerm"
       (input)="onSearch()"
+      (focus)="searched() && isOpen.set(true)"
+      (keydown.escape)="deleteFetchedUsers()"
     />
-    @if (fetchedUsers().length != 0) {
-      <ul
-        class="absolute top-full z-50 flex max-h-[50vh] w-full flex-col overflow-y-auto md:w-3/5"
-        (appClickedOutside)="deleteFetchedUsers()"
-      >
+    @if (isOpen()) {
+      <ul class="menu right-0 left-0 z-30 max-h-[50vh] w-full overflow-y-auto">
         @for (user of fetchedUsers(); track user.id) {
           <li>
-            <a [routerLink]="['/user', user.id]" class="search-list">
-              <div class="py-1">
-                <img
-                  [src]="(user.avatar | imageParse) ?? 'https://pic.re/image'"
-                  alt=""
-                  class="aspect-square w-full max-w-18 min-w-8 shrink-0 rounded-full object-cover"
-                />
-              </div>
-              <div class="px-4 italic">{{ user.username }}</div>
+            <a [routerLink]="['/user', user.id]" class="menu-item py-2.5" (click)="deleteFetchedUsers()">
+              <img [src]="(user.avatar | imageParse) ?? 'pic_placeholder.png'" alt="" class="avatar size-9" />
+              <span class="truncate font-semibold text-fg">{{ user.username }}</span>
             </a>
           </li>
+        } @empty {
+          <li class="px-3 py-4 text-center text-sm text-muted">No users found.</li>
         }
       </ul>
     }

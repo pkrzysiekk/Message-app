@@ -17,7 +17,7 @@ export class ChatService {
   selectedChat = this._selectedChat.asReadonly();
   groupChats = signal<Chat[] | null>(null);
   http = inject(HttpClient);
-  baseApiUrl = 'https://localhost/api/chat';
+  baseApiUrl = 'https://localhost:5000/api/chat';
   //TODO: user doesn't get new msg notif via SignalR
   get(id: number) {
     return this.http.get<Chat>(`${this.baseApiUrl}/${id}`);

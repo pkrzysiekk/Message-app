@@ -20,7 +20,7 @@ export class MessageService {
   chatService = inject(ChatService);
   audioService = inject(AudioService);
   groupChats = this.chatService.groupChats;
-  baseApiUrl = 'https://localhost/api/message';
+  baseApiUrl = 'https://localhost:5000/api/message';
   http = inject(HttpClient);
   incomingMessage$ = new Subject<Message>();
   incomingDeletedMessage = new Subject<Message>();
@@ -32,7 +32,7 @@ export class MessageService {
 
   constructor() {
     this.connection = new signalR.HubConnectionBuilder()
-      .withUrl('https://localhost/ChatHub')
+      .withUrl('https://localhost:5000/ChatHub')
       .withAutomaticReconnect()
       .build();
   }
@@ -53,7 +53,16 @@ export class MessageService {
     );
   }
 
+  private handlersRegistered = false;
+
   startConnection() {
+    // Leaving and re-entering /groups calls this again: register handlers only once,
+    // otherwise every message is received (and the sound played) several times.
+    if (this.handlersRegistered) {
+      this.connectIfIdle();
+      return;
+    }
+    this.handlersRegistered = true;
     this.connection.on('ReceiveMessage', (message: Message, groupId: number) => {
       this.addMessage(message);
       this.notifyAboutNewMessage(message, groupId);
@@ -87,12 +96,16 @@ export class MessageService {
     this.connection.on('ReceiveChatDeletedEvent', (groupId: number) => {
       this.refreshChat.next();
     });
-    this.connection.start().catch((err) => console.log(err));
+    this.connectIfIdle();
+  }
+
+  private connectIfIdle() {
+    if (this.connection.state !== signalR.HubConnectionState.Disconnected) return;
+    this.connection.start().catch((err) => console.error(err));
   }
 
   endConnection() {
     this.connection.stop();
-    console.log('ended');
   }
 
   sendJoinChatEvent(groupId: number, chatId: number) {
@@ -106,8 +119,9 @@ export class MessageService {
   }
 
   notifyMessageDelete(message: Message) {
-    const encodedContent = this.decodeBase64ToUtf8(message.content);
-    message.content = encodedContent;
+    if (message.type === 'text/plain') {
+      message.content = this.decodeBase64ToUtf8(message.content);
+    }
     this.incomingDeletedMessage.next(message);
   }
 
@@ -130,6 +144,9 @@ export class MessageService {
   notifyAboutNewMessage(message: Message, groupId: number) {
     const groupToUpdate = this.groupService.groups().find((g) => g.groupId == groupId);
     const isChatOpened = this.chatService.selectedChat()?.id == message.chatId;
+    // Our own messages (e.g. sent from another tab) are not "new".
+    if (message.senderId != null && message.senderId == this.chatService.userService.localUser()?.id)
+      return;
     const openedGroupChats = this.groupChats()?.find((c) => c.id == message.chatId);
     if (groupToUpdate && !isChatOpened) {
       groupToUpdate.hasNewMessages = true;
@@ -173,19 +190,22 @@ export class MessageService {
     this.connection.invoke('SendChatRemovedEvent', groupId, chatId);
   }
 
-  async sendFile(file: File, chatId: number) {
-    const fileReader = new FileReader();
-    fileReader.readAsDataURL(file);
-    fileReader.onload = () => {
-      const content = fileReader.result as string;
-      const base64 = content.replace('data:', '').replace(/^.+,/, '');
-      const message: Message = {
-        chatId: chatId,
-        content: base64,
-        type: file.type,
+  sendFile(file: File, chatId: number): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const fileReader = new FileReader();
+      fileReader.onerror = () => reject(fileReader.error);
+      fileReader.onload = () => {
+        const content = fileReader.result as string;
+        const base64 = content.replace('data:', '').replace(/^.+,/, '');
+        const message: Message = {
+          chatId: chatId,
+          content: base64,
+          type: file.type || 'application/octet-stream',
+        };
+        this.connection.invoke('SendMessage', message).then(() => resolve(), reject);
       };
-      this.connection.invoke('SendMessage', message);
-    };
+      fileReader.readAsDataURL(file);
+    });
   }
 
   decodeBase64ToUtf8(base64: string) {

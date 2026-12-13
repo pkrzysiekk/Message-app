@@ -35,10 +35,11 @@ export class GroupOptions {
   onGroupDeleteConfirm() {
     this.groupService.deleteGroup(this.selectedGroup()?.groupId!).subscribe({
       next: () => {
-        this.messageService.sendGroupRemovedEvent(this.selectedGroup()?.groupId!);
-        this.onGroupDelete();
+        const groupId = this.selectedGroup()?.groupId!;
+        this.messageService.sendGroupRemovedEvent(groupId);
+        this.showConfirmModal.set(false);
         this.onModalClose();
-        this.selectedGroup.set(null);
+        this.groupService.forgetGroup(groupId);
       },
     });
   }

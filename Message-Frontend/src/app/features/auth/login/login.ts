@@ -1,3 +1,4 @@
+import { httpErrorMessage } from '../../../shared/utils/http-error-message';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LoginModel } from '../models/login.form.model';
@@ -19,7 +20,7 @@ export class Login {
     password: '',
   });
 
-  loginError = signal<HttpErrorResponse | null>(null);
+  loginError = signal<string | null>(null);
   isLoading = signal<boolean>(false);
   loginForm = form(this.loginModel, (schemaPath) => {
     required(schemaPath.username, { message: 'Username is required' });
@@ -29,6 +30,7 @@ export class Login {
   handleLogin = () => {
     if (this.loginForm().invalid()) return;
     this.isLoading.set(true);
+    this.loginError.set(null);
     this.authService
       .login({
         username: this.loginModel().username,
@@ -37,7 +39,7 @@ export class Login {
       .pipe(finalize(() => this.isLoading.set(false)))
       .subscribe({
         next: () => {},
-        error: (e: HttpErrorResponse) => this.loginError.set(e.error),
+        error: (e: HttpErrorResponse) => this.loginError.set(httpErrorMessage(e)),
       });
   };
 }

@@ -1,39 +1,58 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
+import { catchError, Observable, of, shareReplay, tap } from 'rxjs';
 import { inject, Injectable, signal } from '@angular/core';
 import { User } from '../../models/user';
-import { get } from 'http';
 import { ChangePasswordRequest } from './DTO/changePasswordRequest';
 import { ChangeEmailRequest } from './DTO/changeEmailRequest';
 import { Image } from '../../models/image';
+
+/** Requests marked with this don't trigger the global "401 → go to login" redirect. */
+export const SKIP_AUTH_REDIRECT = new HttpContextToken<boolean>(() => false);
 
 @Injectable({
   providedIn: 'root',
 })
 export class UserService {
-  userApiUrl = 'https://localhost/api/user';
+  userApiUrl = 'https://localhost:5000/api/user';
   http = inject(HttpClient);
   localUser = signal<User | null>(null);
+  /** True once we know whether someone is logged in (user or null). */
+  private sessionChecked = false;
+  private pending$: Observable<User | null> | null = null;
 
-  private getLocalUserData = () => {
-    this.http.get<User>(`${this.userApiUrl}/me`).subscribe({
-      next: (user) => {
-        this.localUser.set(user);
-      },
-      error: () => this.localUser.set(null),
-    });
-  };
-
-  setLocalUser() {
-    if (this.localUser()) return;
-    this.getLocalUserData();
+  /** Asks the backend who is logged in; resolves to null when nobody is. */
+  fetchLocalUser(): Observable<User | null> {
+    if (!this.pending$) {
+      this.pending$ = this.http
+        .get<User>(`${this.userApiUrl}/me`, {
+          context: new HttpContext().set(SKIP_AUTH_REDIRECT, true),
+        })
+        .pipe(
+          catchError(() => of(null)),
+          tap((user) => {
+            this.localUser.set(user);
+            this.sessionChecked = true;
+            this.pending$ = null;
+          }),
+          shareReplay(1),
+        );
+    }
+    return this.pending$;
   }
 
+  /** Like fetchLocalUser, but answers from memory once the session is known. */
+  loadLocalUser(): Observable<User | null> {
+    return this.sessionChecked ? of(this.localUser()) : this.fetchLocalUser();
+  }
+
+  /** Marks the session as logged out (after logout or a 401). */
   clearLocalUser() {
     this.localUser.set(null);
+    this.sessionChecked = true;
   }
 
   refreshLocalUser() {
-    this.getLocalUserData();
+    this.fetchLocalUser().subscribe();
   }
 
   getUser(id: number) {

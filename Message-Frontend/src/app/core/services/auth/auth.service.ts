@@ -5,9 +5,10 @@ import { LoginRequest } from './models/login.request';
 import { RegisterRequest } from './models/register.request';
 import * as signalR from '@microsoft/signalr';
 import { Router } from '@angular/router';
-import { error } from 'console';
 import { tap } from 'rxjs';
 import { UserService } from '../user/user-service';
+import { GroupService } from '../group/group-service';
+import { ChatService } from '../chat/chat-service';
 
 @Injectable({
   providedIn: 'root',
@@ -15,7 +16,7 @@ import { UserService } from '../user/user-service';
 export class AuthService {
   handler = inject(HttpBackend);
   http = inject(HttpClient);
-  baseApiUrl = 'https://localhost/api/auth';
+  baseApiUrl = 'https://localhost:5000/api/auth';
   authUser = signal<AuthUser>({
     username: null,
     userId: null,
@@ -23,15 +24,23 @@ export class AuthService {
   authErr = signal<HttpErrorResponse | null>(null);
   router = inject(Router);
   userService = inject(UserService);
-  isUserAuthenticated = signal<boolean>(false);
+  private groupService = inject(GroupService);
+  private chatService = inject(ChatService);
 
   login = (credentials: LoginRequest) => {
     return this.http.post<number>(this.baseApiUrl + '/login', credentials).pipe(
       tap((userId) => {
-        console.log(userId);
         this.authUser.set({ username: credentials.username, userId: userId });
-        this.userService.setLocalUser();
-        this.router.navigate(['/app']);
+        this.groupService.clearState();
+        this.chatService.setSelectedChat(null);
+        // Navigate only once the user is known, otherwise the auth guard would bounce us back.
+        const returnUrl = this.router.parseUrl(this.router.url).queryParams['returnUrl'];
+        // Only follow app-internal paths, never another site.
+        const target =
+          typeof returnUrl === 'string' && returnUrl.startsWith('/') && !returnUrl.startsWith('//')
+            ? returnUrl
+            : '/app';
+        this.userService.fetchLocalUser().subscribe(() => this.router.navigateByUrl(target));
       }),
     );
   };
@@ -42,16 +51,14 @@ export class AuthService {
       .pipe(tap(() => this.router.navigate(['/auth/register-success'])));
   };
 
-  getInvites(id: number) {
-    this.http
-      .get('https://localhost/api' + `/friends/users/${id}/invites`, { withCredentials: true })
-      .subscribe((response) => console.log(response));
-  }
-
   logout = () => {
     return this.http.put(this.baseApiUrl + '/logout', {}).pipe(
       tap(() => {
+        // Don't leak the previous account's groups/chats into the next login.
         this.userService.clearLocalUser();
+        this.groupService.clearState();
+        this.chatService.setSelectedChat(null);
+        this.chatService.groupChats.set(null);
         this.router.navigate(['/auth']);
       }),
     );

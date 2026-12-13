@@ -28,13 +28,14 @@ export class ChatDetails {
   }
 
   removeChat() {
-    this.chatService.remove(this.selectedChat()?.id!).subscribe({
+    const chatId = this.selectedChat()?.id!;
+    this.chatService.remove(chatId).subscribe({
       next: () => {
-        this.messageService.sendChatRemovedEvent(
-          this.groupService.selectedGroup()?.groupId!,
-          this.selectedChat()?.id!,
-        );
+        this.messageService.sendChatRemovedEvent(this.groupService.selectedGroup()?.groupId!, chatId);
+        this.showDeleteModal.set(false);
         this.onModalClose();
+        this.chatService.groupChats.update((list) => list?.filter((c) => c.id !== chatId) ?? null);
+        this.chatService.setSelectedChat(null);
       },
     });
   }

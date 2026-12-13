@@ -22,6 +22,9 @@ public class FriendsService :
     
     public async Task SendInvite(int userId,int friendId)
     {
+        if (userId == friendId)
+            throw new InviteNotValidException("You can't invite yourself");
+
         if (await AreInvited(userId, friendId))
             throw new EntityAlreadyExistsException("Already Friends");
         

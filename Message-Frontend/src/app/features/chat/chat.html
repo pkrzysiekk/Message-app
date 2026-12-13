@@ -1,142 +1,195 @@
-<div class="flex h-full w-full flex-col border border-(--brilliant-azure) text-white">
-  <div class="shrink-0 border-b border-gray-300 font-bold italic">
-    <div class="flex p-1">
-      <p class="flex-1 p-1 text-xl">{{ selectedChat()?.chatName }}</p>
-      <button
-        class="flex cursor-pointer justify-self-center pr-2 pb-2 text-2xl transition-all duration-300 hover:scale-110"
-        (click)="onChatDetails()"
-      >
-        ....
-      </button>
-      @if (showChatDetails()) {
-        <app-chat-details
-          [selectedChat]="selectedChat()"
-          [closeModal]="onChatDetails"
-        ></app-chat-details>
-      }
-    </div>
-  </div>
+<div class="panel flex h-full w-full flex-col overflow-hidden">
+  <header class="flex h-14 shrink-0 items-center gap-3 border-b border-line px-5">
+    <span class="text-xl leading-none font-light text-faint">#</span>
+    <h2 class="min-w-0 flex-1 truncate font-bold">{{ selectedChat()?.chatName }}</h2>
+    @if (groupService.isUserWithElevatedPrivileges()) {
+    <button type="button" class="icon-btn" (click)="onChatDetails()" title="Chat details">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+        <path
+          d="M3 10a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0ZM8.5 10a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0ZM15.5 8.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"
+        />
+      </svg>
+    </button>
+    }
+    @if (showChatDetails()) {
+      <app-chat-details [selectedChat]="selectedChat()" [closeModal]="onChatDetails"></app-chat-details>
+    }
+  </header>
 
-  <div (scroll)="onScroll()" #chatContainer class="flex-1 overflow-y-auto p-2">
-    @for (message of chatMessages(); track message.messageId) {
+  <div (scroll)="onScroll()" #chatContainer class="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-5">
+    @if (isLoadingOlder()) {
+      <div class="flex justify-center py-2">
+        <span class="size-5 animate-spin rounded-full border-2 border-line-strong border-t-azure"></span>
+      </div>
+    } @else if (!hasOlderMessages() && chatMessages().length) {
+      <p class="py-2 text-center text-xs text-faint">This is the beginning of #{{ selectedChat()?.chatName }}</p>
+    }
+    @for (message of chatMessages(); track message.messageId; let i = $index) {
+      @let mine = isUserSender(message);
+      @let first = isGroupStart(i);
+      @let last = isGroupEnd(i);
+      @let deleted = message.status == 3;
+
+      @if (isNewDay(i)) {
+        <div class="my-5 flex items-center gap-3 text-[0.7rem] font-semibold tracking-wider text-faint uppercase">
+          <span class="h-px flex-1 bg-line"></span>
+          {{ isToday(message.sentAt!) ? 'Today' : (message.sentAt | date: 'd MMMM yyyy') }}
+          <span class="h-px flex-1 bg-line"></span>
+        </div>
+      }
+
       <div
-        class="my-2 flex items-start p-1 hover:backdrop-brightness-70"
-        [class.flex-row-reverse]="isUserSender(message)"
+        class="group/msg flex gap-3"
+        [class.justify-end]="mine"
+        [class.mt-4]="first && !isNewDay(i)"
+        [class.mt-0.5]="!first"
       >
-        @if (avatarFor(message.senderId!)()) {
-          <img
-            class="aspect-square w-10 rounded-full md:w-12 xl:w-15"
-            [src]="(avatarFor(message.senderId!)() | imageParse) ?? 'https://pic.re/image'"
-            alt=""
-            [routerLink]="['/user', message.senderId]"
-            [class.ml-2]="isUserSender(message)"
-          />
-        }
-        <div
-          class="ml-2 flex max-w-9/12 min-w-1/2 flex-col justify-center"
-          [class.items-end]="isUserSender(message)"
-        >
-          <span class="text-md relative ml-2 flex w-fit text-gray-400"
-            >{{ message.senderName }}
-            {{ message.sentAt | date: (isToday(message.sentAt!) ? 'HH:mm' : 'dd.MM.yyyy, HH:mm') }}
-            @if (canModifyMessage(message)) {
-              <button
-                class="absolute -right-5 cursor-pointer"
-                (click)="onMessageDelete(message.messageId!)"
-                [class.-left-5]="isUserSender(message)"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  class="size-4 hover:fill-(--burgundy)"
-                >
-                  <path
-                    fill-rule="evenodd"
-                    d="M16.5 4.478v.227a48.816 48.816 0 0 1 3.878.512.75.75 0 1 1-.256 1.478l-.209-.035-1.005 13.07a3 3 0 0 1-2.991 2.77H8.084a3 3 0 0 1-2.991-2.77L4.087 6.66l-.209.035a.75.75 0 0 1-.256-1.478A48.567 48.567 0 0 1 7.5 4.705v-.227c0-1.564 1.213-2.9 2.816-2.951a52.662 52.662 0 0 1 3.369 0c1.603.051 2.815 1.387 2.815 2.951Zm-6.136-1.452a51.196 51.196 0 0 1 3.273 0C14.39 3.05 15 3.684 15 4.478v.113a49.488 49.488 0 0 0-6 0v-.113c0-.794.609-1.428 1.364-1.452Zm-.355 5.945a.75.75 0 1 0-1.5.058l.347 9a.75.75 0 1 0 1.499-.058l-.346-9Zm5.48.058a.75.75 0 1 0-1.498-.058l-.347 9a.75.75 0 0 0 1.5.058l.345-9Z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </button>
-            }
-          </span>
-          @switch (true) {
-            @case (message.type === 'text/plain') {
-              <span
-                [class.italic]="message.status == 3"
-                [class.text-gray-400]="message.status == 3"
-                class="my-1 max-w-9/12 min-w-3/4 rounded-xl bg-(--brilliant-azure)/40 px-3 py-3 text-justify text-2xl text-wrap wrap-break-word break-all"
-                >{{ message.content }}</span
-              >
-            }
-            @case (isImage(message)) {
+        @if (!mine) {
+          <div class="w-9 shrink-0">
+            @if (first) {
               <img
-                [src]="message | messageToImagePipe"
+                class="avatar size-9 cursor-pointer"
+                [src]="(avatarFor(message.senderId!)() | imageParse) ?? 'pic_placeholder.png'"
                 alt=""
-                class="my-1 max-w-9/12 min-w-3/4 rounded-xl bg-(--brilliant-azure)/40 px-3 py-3 text-justify text-2xl text-wrap wrap-break-word break-all"
+                [routerLink]="['/user', message.senderId]"
               />
             }
-            @default {
-              <span
-                class="relative my-1 min-w-3/4 rounded-xl bg-(--brilliant-azure)/40 px-3 py-3 text-justify text-sm text-wrap wrap-break-word break-all italic"
-                >{{ message.senderName }} sends you a file (type: {{ message.type }})
+          </div>
+        }
+
+        <div class="flex max-w-[78%] min-w-0 flex-col sm:max-w-[65%]" [class.items-end]="mine">
+          @if (first) {
+            <div class="mb-1 flex items-baseline gap-2 px-1">
+              @if (!mine) {
+                <span
+                  class="cursor-pointer text-sm font-semibold text-fg hover:underline"
+                  [routerLink]="['/user', message.senderId]"
+                  >{{ message.senderName }}</span
+                >
+              }
+              <span class="text-[0.7rem] text-faint">
+                {{ message.sentAt | date: (isToday(message.sentAt!) ? 'HH:mm' : 'dd.MM.yyyy, HH:mm') }}
+              </span>
+            </div>
+          }
+
+          <div class="flex max-w-full items-center gap-2" [class.flex-row-reverse]="mine">
+            @switch (true) {
+              @case (message.type === 'text/plain') {
+                <p
+                  class="max-w-full min-w-0 rounded-2xl px-3.5 py-2 text-[0.95rem] leading-relaxed wrap-anywhere whitespace-pre-wrap"
+                  [class.bg-azure]="mine && !deleted"
+                  [class.text-white]="mine && !deleted"
+                  [class.bg-surface-3]="!mine || deleted"
+                  [class.ring-1]="!mine || deleted"
+                  [class.ring-line]="!mine || deleted"
+                  [class.italic]="deleted"
+                  [class.text-muted]="deleted"
+                  [class.rounded-tr-md]="mine && !first"
+                  [class.rounded-br-md]="mine && !last"
+                  [class.rounded-tl-md]="!mine && !first"
+                  [class.rounded-bl-md]="!mine && !last"
+                >{{ message.content }}</p>
+              }
+              @case (isImage(message)) {
+                <img
+                  [src]="message | messageToImagePipe"
+                  alt=""
+                  class="max-h-72 max-w-full rounded-2xl object-cover ring-1 ring-line"
+                />
+              }
+              @default {
                 <a
                   [href]="message | messageToImagePipe"
                   [attr.download]="message.senderName"
-                  [class.-left-8]="isUserSender(message)"
-                  class="absolute top-2 -right-8"
-                  ><svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    class="size-6"
-                  >
+                  class="flex min-w-0 items-center gap-3 rounded-2xl bg-surface-3 px-3.5 py-2.5 ring-1 ring-line transition-colors hover:ring-azure/50"
+                >
+                  <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-azure/15 text-azure-soft">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-5">
+                      <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.090 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
+                      <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
+                    </svg>
+                  </span>
+                  <span class="min-w-0">
+                    <span class="block text-sm font-semibold">Download file</span>
+                    <span class="block truncate text-xs text-muted">{{ message.type }}</span>
+                  </span>
+                </a>
+              }
+            }
+
+            <div
+              class="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover/msg:opacity-100"
+              [class.flex-row-reverse]="mine"
+            >
+              @if (!first) {
+                <span class="text-[0.65rem] text-faint">{{ message.sentAt | date: 'HH:mm' }}</span>
+              }
+              @if (canModifyMessage(message)) {
+                <button
+                  type="button"
+                  class="cursor-pointer rounded-md p-1 text-faint transition-colors hover:bg-danger/10 hover:text-danger"
+                  (click)="onMessageDelete(message.messageId!)"
+                  title="Delete message"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-3.5">
                     <path
                       fill-rule="evenodd"
-                      d="M12 2.25a.75.75 0 0 1 .75.75v11.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75Zm-9 13.5a.75.75 0 0 1 .75.75v2.25a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5V16.5a.75.75 0 0 1 1.5 0v2.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V16.5a.75.75 0 0 1 .75-.75Z"
+                      d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.250.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z"
                       clip-rule="evenodd"
                     />
-                  </svg> </a
-              ></span>
-            }
-          }
+                  </svg>
+                </button>
+              }
+            </div>
+          </div>
         </div>
+      </div>
+    } @empty {
+      <div class="empty-state h-full">
+        <span class="text-5xl font-light text-faint">#</span>
+        <p class="font-semibold text-fg">This is the start of #{{ selectedChat()?.chatName }}</p>
+        <p>Say hello!</p>
       </div>
     }
   </div>
 
-  <div class="shrink-0 p-2">
-    <div class="relative">
+  <div class="shrink-0 border-t border-line p-3 sm:p-4">
+    @if (sendError()) {
+      <div class="alert-error mb-2 flex items-center gap-2 py-2">
+        <span class="flex-1">{{ sendError() }}</span>
+        <button type="button" class="cursor-pointer text-xs font-semibold hover:underline" (click)="sendError.set(null)">Dismiss</button>
+      </div>
+    }
+    <div
+      class="flex items-center gap-1 rounded-2xl border border-line-strong bg-ink-950/50 py-1.5 pr-1.5 pl-2 transition-all focus-within:border-azure focus-within:ring-4 focus-within:ring-azure/15"
+    >
+      <button type="button" class="icon-btn" (click)="fileInput.click()" title="Attach file">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+          <path
+            fill-rule="evenodd"
+            d="M15.621 4.379a3 3 0 0 0-4.242 0l-7 7a3 3 0 0 0 4.241 4.243h.001l.497-.5a.75.75 0 0 1 1.064 1.057l-.498.501-.002.002a4.5 4.5 0 0 1-6.364-6.364l7-7a4.5 4.5 0 0 1 6.368 6.36l-3.455 3.553A2.625 2.625 0 1 1 9.52 9.52l3.45-3.451a.75.75 0 1 1 1.061 1.06l-3.45 3.451a1.125 1.125 0 0 0 1.587 1.595l3.454-3.553a3 3 0 0 0 0-4.243Z"
+            clip-rule="evenodd"
+          />
+        </svg>
+      </button>
+      <input #fileInput type="file" class="hidden" (change)="onFileSelected($event)" />
       <input
         type="text"
         (keypress)="onSendByKey($event)"
         [field]="messageToSendForm.message"
-        class="w-full rounded-2xl bg-black/50 p-2 text-xl outline outline-black backdrop-blur-sm focus:outline-2 focus:outline-gray-500"
+        [placeholder]="'Message #' + (selectedChat()?.chatName ?? '')"
+        class="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[0.95rem] text-fg outline-none placeholder:text-faint focus-visible:outline-none"
       />
-      <button (click)="fileInput.click()">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          class="absolute top-1/2 right-10 size-6 -translate-y-1/2 cursor-pointer hover:invert-20"
-        >
+      <button
+        type="button"
+        class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-linear-to-b from-azure-soft to-azure text-white shadow-(--shadow-glow) transition-all hover:brightness-110 active:scale-95"
+        (click)="onSend()"
+        title="Send"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-4.5">
           <path
-            fill-rule="evenodd"
-            d="M18.97 3.659a2.25 2.25 0 0 0-3.182 0l-10.94 10.94a3.75 3.75 0 1 0 5.304 5.303l7.693-7.693a.75.75 0 0 1 1.06 1.06l-7.693 7.693a5.25 5.25 0 1 1-7.424-7.424l10.939-10.94a3.75 3.75 0 1 1 5.303 5.304L9.097 18.835l-.008.008-.007.007-.002.002-.003.002A2.25 2.25 0 0 1 5.91 15.66l7.81-7.81a.75.75 0 0 1 1.061 1.06l-7.81 7.81a.75.75 0 0 0 1.054 1.068L18.97 6.84a2.25 2.25 0 0 0 0-3.182Z"
-            clip-rule="evenodd"
-          />
-        </svg>
-        <input #fileInput type="file" class="hidden" (change)="onFileSelected($event)" />
-      </button>
-      <button (click)="onSend()">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          class="absolute top-1/2 right-2 size-6 -translate-y-1/2 cursor-pointer hover:invert-20"
-        >
-          <path
-            d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z"
+            d="M3.105 2.288a.75.75 0 0 0-.826.95l1.414 4.926A1.5 1.5 0 0 0 5.135 9.25h6.115a.75.75 0 0 1 0 1.5H5.135a1.5 1.5 0 0 0-1.442 1.086l-1.414 4.926a.75.75 0 0 0 .826.95 28.897 28.897 0 0 0 15.293-7.155.75.75 0 0 0 0-1.114A28.897 28.897 0 0 0 3.105 2.288Z"
           />
         </svg>
       </button>

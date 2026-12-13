@@ -12,6 +12,7 @@ export class App {
   protected readonly title = signal('Message-Frontend');
   protected readonly userService = inject(UserService);
   ngOnInit() {
-    this.userService.setLocalUser();
+    // Route guards normally load the user already; this covers pages without one.
+    this.userService.loadLocalUser().subscribe();
   }
 }

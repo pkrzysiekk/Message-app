@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -56,7 +56,7 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(
         builder =>
         {
-            builder.WithOrigins("https://localhost:4200","http://localhost:3000")
+            builder.WithOrigins("http://localhost:4200", "https://localhost:4200", "http://localhost:3000")
                 .AllowAnyHeader()
                 .WithMethods("GET", "POST","DELETE","PUT")
                 .AllowCredentials();
@@ -83,22 +83,10 @@ builder.Services.AddSwaggerGen(c =>
 
     c.AddSecurityDefinition("Bearer", securityScheme);
 
-    var securityRequirement = new OpenApiSecurityRequirement
+    c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
     {
-        {
-            new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference
-                {
-                    Type = ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            new string[] {}
-        }
-    };
-
-    c.AddSecurityRequirement(securityRequirement);
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
     c.AddSignalRSwaggerGen();
 });
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi

@@ -9,7 +9,7 @@ import { User } from '../../models/user';
 })
 export class FriendsService {
   http = inject(HttpClient);
-  baseApiUrl = 'https://localhost/api/friends';
+  baseApiUrl = 'https://localhost:5000/api/friends';
 
   getFriends() {
     return this.http.get<FriendsInvitation[]>(this.baseApiUrl + '/friends');

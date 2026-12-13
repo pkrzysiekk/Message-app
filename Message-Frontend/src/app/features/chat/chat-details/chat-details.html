@@ -1,31 +1,29 @@
-<div class="pop-up-bg">
-  <div class="pop-up-body">
-    <span class="close-pop-up-btn" (click)="onModalClose()"> ✕ </span>
+<div class="modal-backdrop">
+  <div class="modal">
+    <button type="button" class="modal-close" (click)="onModalClose()" title="Close"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg></button>
     <div>
-      <h1 class="text-2xl">Chat details - {{ selectedChat()?.chatName }}</h1>
-      <button
-        class="submit-btn bg-(--burgundy) transition-all hover:bg-red-600"
-        (click)="onDeleteClick()"
-      >
-        Remove chat
-      </button>
-      @if (showDeleteModal()) {
-        <div class="pop-up-bg">
-          <div class="pop-up-body">
-            <span class="close-pop-up-btn" (click)="onDeleteClick()"> ✕ </span>
-            <div class="flex flex-col">
-              <span class="m-0.5 text-2xl">Do you really want to delete this chat?</span>
-              <button
-                class="submit-btn bg-(--burgundy) transition-all hover:bg-red-600"
-                (click)="removeChat()"
-              >
-                Yes
-              </button>
-              <button (click)="onDeleteClick()" class="submit-btn">No</button>
-            </div>
-          </div>
-        </div>
-      }
+      <p class="section-title">Chat details</p>
+      <h2 class="modal-title mt-1"># {{ selectedChat()?.chatName }}</h2>
+    </div>
+    <div class="rounded-xl border border-danger/25 bg-danger/5 p-4">
+      <p class="text-sm font-semibold">Danger zone</p>
+      <p class="mt-1 text-xs text-muted">Removing the chat deletes all of its messages for everyone.</p>
+      <button type="button" class="btn btn-danger btn-sm mt-3" (click)="onDeleteClick()">Remove chat</button>
     </div>
   </div>
+  @if (showDeleteModal()) {
+    <div class="modal-backdrop">
+      <div class="modal max-w-sm">
+        <button type="button" class="modal-close" (click)="onDeleteClick()" title="Close"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg></button>
+        <div>
+          <h2 class="modal-title">Delete this chat?</h2>
+          <p class="mt-1 text-sm text-muted">This can't be undone.</p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" (click)="onDeleteClick()" class="btn btn-ghost">Cancel</button>
+          <button type="button" class="btn btn-danger" (click)="removeChat()">Delete chat</button>
+        </div>
+      </div>
+    </div>
+  }
 </div>

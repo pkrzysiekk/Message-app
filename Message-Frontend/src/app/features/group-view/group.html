@@ -1,158 +1,203 @@
-<div class="grid h-full w-full grid-cols-[1fr_10fr]">
-  <aside class="relative flex flex-col border-r p-4">
-    <div class="flex items-center-safe justify-center">
-      <h2 class="ml-0.5 max-w-40 min-w-30 overflow-hidden text-2xl text-nowrap text-amber-50">
-        @if (selectedGroup()) {
-          <button class="cursor-pointer p-1" (click)="showGroupSettings()">
-            {{ selectedGroup()?.groupName }}
-          </button>
-          @if (showGroupOptions()) {
-            <app-group-options
-              [selectedGroup]="selectedGroup()"
-              [closeModal]="showGroupSettings"
-              [groupMembers]="groupMembers()"
-            ></app-group-options>
+<div class="flex h-full w-full gap-3 sm:gap-4">
+  <aside
+    class="panel flex shrink-0 flex-col overflow-hidden transition-[width] duration-300"
+    [class.w-60]="showChatList()"
+    [class.w-18]="!showChatList()"
+  >
+    <div
+      class="flex h-14 shrink-0 items-center gap-1 border-b border-line"
+      [class.pr-2]="showChatList()"
+      [class.pl-2]="showChatList()"
+      [class.justify-center]="!showChatList()"
+    >
+      <button type="button" class="icon-btn" (click)="onChatListToggle()" title="Toggle chat list">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+          @if (showChatList()) {
+            <path fill-rule="evenodd" d="M4.25 2A2.25 2.25 0 0 0 2 4.25v11.5A2.25 2.25 0 0 0 4.25 18h11.5A2.25 2.25 0 0 0 18 15.75V4.25A2.25 2.25 0 0 0 15.75 2H4.25ZM7 3.5h8.75a.75.75 0 0 1 .75.75v11.5a.75.75 0 0 1-.75.75H7v-13Zm4.47 4.22a.75.75 0 0 0-1.06 1.06L11.63 10l-1.22 1.22a.75.75 0 1 0 1.06 1.06l1.75-1.75a.75.75 0 0 0 0-1.06l-1.75-1.75Z" clip-rule="evenodd" transform="matrix(-1 0 0 1 20 0)" />
+          } @else {
+            <path fill-rule="evenodd" d="M4.25 2A2.25 2.25 0 0 0 2 4.25v11.5A2.25 2.25 0 0 0 4.25 18h11.5A2.25 2.25 0 0 0 18 15.75V4.25A2.25 2.25 0 0 0 15.75 2H4.25ZM7 3.5h8.75a.75.75 0 0 1 .75.75v11.5a.75.75 0 0 1-.75.75H7v-13Zm4.47 4.22a.75.75 0 0 0-1.06 1.06L11.63 10l-1.22 1.22a.75.75 0 1 0 1.06 1.06l1.75-1.75a.75.75 0 0 0 0-1.06l-1.75-1.75Z" clip-rule="evenodd" />
           }
-        }
-      </h2>
-      <button (click)="onShowCreateChatForm()">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          class="hover:tran m-1 size-6 cursor-pointer fill-white transition-all hover:scale-130"
-        >
-          <path
-            fill-rule="evenodd"
-            d="M12 3.75a.75.75 0 0 1 .75.75v6.75h6.75a.75.75 0 0 1 0 1.5h-6.75v6.75a.75.75 0 0 1-1.5 0v-6.75H4.5a.75.75 0 0 1 0-1.5h6.75V4.5a.75.75 0 0 1 .75-.75Z"
-            clip-rule="evenodd"
-          />
         </svg>
       </button>
-      @if (showCreateChatForm()) {
-        <div class="pop-up-bg">
-          <div class="pop-up-body">
-            <button class="close-pop-up-btn" (click)="onShowCreateChatForm()">✕</button>
-
-            <h2 class="text-center text-2xl font-semibold text-amber-50">Create New Chat</h2>
-
-            <div class="flex flex-col gap-1">
-              <input
-                [field]="createChatForm.chatName"
-                type="text"
-                placeholder="Chat Name"
-                class="pop-up-input"
-              />
-              @if (createChatForm.chatName().invalid() && createChatForm.chatName().touched()) {
-                @for (error of createChatForm.chatName().errors(); track error.kind) {
-                  <span class="text-sm text-red-500">{{ error.message }}</span>
-                }
-              }
-            </div>
-
-            <div class="flex flex-col gap-1">
-              <select
-                class="w-full appearance-none rounded-md border border-gray-700 bg-gray-800 px-4 py-2 text-lg text-white focus:ring-2 focus:ring-(--brilliant-azure) focus:outline-none"
-                [field]="createChatForm.ForRole"
-              >
-                <option value="" disabled selected hidden>For what role?</option>
-                @for (role of chatTypeOptions; track role.value) {
-                  <option [value]="role.value">{{ GroupRole[role.value] }}</option>
-                }
-              </select>
-              @if (createChatForm.ForRole().invalid() && createChatForm.ForRole().touched()) {
-                @for (error of createChatForm.ForRole().errors(); track error.kind) {
-                  <span class="text-sm text-red-500">{{ error.message }}</span>
-                }
-              }
-            </div>
-
-            <button class="submit-btn" (click)="onChatCreate()">Create</button>
-          </div>
-        </div>
+      @if (showChatList() && selectedGroup()) {
+        <button
+          type="button"
+          class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-surface-3"
+          (click)="showGroupSettings()"
+          title="Group settings"
+        >
+          <span class="truncate font-bold">{{ selectedGroup()?.groupName }}</span>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-4 shrink-0 text-muted">
+            <path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" />
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" (click)="onShowCreateChatForm()" title="Create chat">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
+        </svg>
+        </button>
+      }
+      @if (showGroupOptions()) {
+        <app-group-options
+          [selectedGroup]="selectedGroup()"
+          [closeModal]="showGroupSettings"
+          [groupMembers]="groupMembers()"
+        ></app-group-options>
       }
     </div>
-    <ul class="max-h-160 max-w-40 overflow-x-hidden overflow-y-auto backdrop-grayscale-40">
+
+    @if (showChatList()) {
+      <p class="section-title px-5 pt-4 pb-1">Chats</p>
+    }
+    <ul
+      class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto"
+      [class.p-2.5]="showChatList()"
+      [class.pt-1]="showChatList()"
+      [class.px-2]="!showChatList()"
+      [class.py-2.5]="!showChatList()"
+      [class.gap-1]="!showChatList()"
+    >
       @for (chat of groupChats(); track chat.id) {
         <li
-          class="flex cursor-pointer items-center rounded-md px-3 py-2 text-lg font-medium text-wrap text-gray-300 transition-colors hover:bg-gray-700/60 hover:text-white"
+          class="list-row relative"
+          [class.justify-center]="!showChatList()"
+          [class.px-0]="!showChatList()"
           (click)="onChatSelect(chat)"
-          [class.bg-gray-700]="selectedChat()?.id === chat.id"
-          [class.text-white]="selectedChat()?.id === chat.id"
+          [class.list-row-active]="selectedChat()?.id === chat.id"
+          [title]="'#' + chat.chatName"
         >
-          <span class="flex-1">
-            {{ chat.chatName }}
-          </span>
-          @if (chat.newMessageCount! > 0) {
-            <span
-              class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-amber-100"
-            >
-              {{ chat!.newMessageCount }}
+          @if (showChatList()) {
+            <span class="text-lg leading-none font-light text-faint">#</span>
+            <span class="flex-1 truncate" [class.font-bold]="chat.newMessageCount! > 0" [class.text-fg]="chat.newMessageCount! > 0">
+              {{ chat.chatName }}
             </span>
+            @if (chat.newMessageCount! > 0) {
+              <span class="badge badge-accent">{{ chat!.newMessageCount }}</span>
+            }
+          } @else {
+            <span
+              class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-sm font-bold text-fg uppercase ring-1 ring-line"
+            >{{ chat.chatName.charAt(0) }}</span>
+            @if (chat.newMessageCount! > 0) {
+              <span class="badge badge-accent absolute -top-1 -right-0.5 min-w-4 px-1 text-[0.6rem]">{{ chat!.newMessageCount }}</span>
+            }
           }
         </li>
+      } @empty {
+        @if (showChatList()) {
+          <li class="px-3 py-6 text-center text-sm text-muted">No chats yet.</li>
+        }
       }
     </ul>
-    <div class="absolute bottom-0 left-0 w-full pb-0.5 text-white">
-      <button
-        (click)="onInviteButtonClick()"
-        class="flex w-full cursor-pointer items-center justify-center py-2 backdrop-brightness-50 transition-all duration-300 hover:bg-(--brilliant-azure)"
-      >
-        Invite people!
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          class="size-6"
-        >
-          <path
-            d="M5.25 6.375a4.125 4.125 0 1 1 8.25 0 4.125 4.125 0 0 1-8.25 0ZM2.25 19.125a7.125 7.125 0 0 1 14.25 0v.003l-.001.119a.75.75 0 0 1-.363.63 13.067 13.067 0 0 1-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 0 1-.364-.63l-.001-.122ZM18.75 7.5a.75.75 0 0 0-1.5 0v2.25H15a.75.75 0 0 0 0 1.5h2.25v2.25a.75.75 0 0 0 1.5 0v-2.25H21a.75.75 0 0 0 0-1.5h-2.25V7.5Z"
-          />
-        </svg>
-      </button>
-    </div>
-    @if (showInvitePeopleForm()) {
-      <div class="pop-up-bg">
-        <div class="pop-up-body">
-          <div class="mb-4 text-lg font-semibold text-white">Invite friends</div>
-          <div class="max-h-80 space-y-1 overflow-y-auto">
-            <input class="pop-up-input outline-0" placeholder="Search" (input)="onSearch($event)" />
-            @for (friend of filteredFriends(); track friend.id) {
-              <div
-                class="flex items-center gap-3 rounded px-3 py-2 text-white transition-colors hover:backdrop-brightness-50"
-              >
-                <img
-                  [src]="friend.avatar | imageParse"
-                  class="aspect-square w-10 rounded-full object-cover"
-                />
-                <div class="flex w-full items-center">
-                  <span class="flex-1 text-sm font-medium">
-                    {{ friend.username }}
-                  </span>
-                  @if (!invitedIds().has(friend.id)) {
-                    <button
-                      class="cursor-pointer rounded-xl bg-(--brilliant-azure) p-3 text-sm font-semibold text-(--prussian-blue) transition-colors hover:bg-(--mint-leaf) hover:text-amber-50"
-                      (click)="onInvite(friend.id)"
-                    >
-                      Add
-                    </button>
-                  } @else {
-                    <span class="text-green-400">Added!</span>
-                  }
-                </div>
-              </div>
-            }
-          </div>
 
-          <span class="close-pop-up-btn" (click)="showInvitePeopleForm.set(false)"> ✕ </span>
+    <div class="flex flex-col items-center gap-1 border-t border-line p-2.5">
+      @if (showChatList()) {
+        <button type="button" (click)="onInviteButtonClick()" class="btn btn-secondary btn-block">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-4">
+          <path d="M10 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM1.615 16.428a1.224 1.224 0 0 1-.569-1.175 6.002 6.002 0 0 1 11.908 0c.058.467-.172.92-.57 1.174A9.953 9.953 0 0 1 7 18a9.953 9.953 0 0 1-5.385-1.572ZM16.250 5.75a.75.75 0 0 0-1.5 0v2h-2a.75.75 0 0 0 0 1.5h2v2a.75.75 0 0 0 1.5 0v-2h2a.75.75 0 0 0 0-1.5h-2v-2Z" />
+        </svg>
+          Invite people
+        </button>
+      } @else {
+        <button type="button" class="icon-btn size-10" (click)="onShowCreateChatForm()" title="Create chat">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
+        </svg>
+        </button>
+        <button type="button" class="icon-btn size-10" (click)="onInviteButtonClick()" title="Invite people">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M10 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM1.615 16.428a1.224 1.224 0 0 1-.569-1.175 6.002 6.002 0 0 1 11.908 0c.058.467-.172.92-.57 1.174A9.953 9.953 0 0 1 7 18a9.953 9.953 0 0 1-5.385-1.572ZM16.250 5.75a.75.75 0 0 0-1.5 0v2h-2a.75.75 0 0 0 0 1.5h2v2a.75.75 0 0 0 1.5 0v-2h2a.75.75 0 0 0 0-1.5h-2v-2Z" />
+        </svg>
+        </button>
+      }
+    </div>
+  </aside>
+
+  @if (showCreateChatForm()) {
+    <div class="modal-backdrop">
+      <form class="modal" (submit)="$event.preventDefault(); onChatCreate()">
+        <button type="button" class="modal-close" (click)="onShowCreateChatForm()" title="Close"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg></button>
+        <div>
+          <h2 class="modal-title">Create a chat</h2>
+          <p class="mt-1 text-sm text-muted">Choose who in the group can see it.</p>
+        </div>
+        <div>
+          <label class="label">Chat name</label>
+          <input [field]="createChatForm.chatName" type="text" placeholder="e.g. general" class="input" />
+          @if (createChatForm.chatName().invalid() && createChatForm.chatName().touched()) {
+            <div class="field-error">
+              @for (error of createChatForm.chatName().errors(); track error.kind) {
+                <span>{{ error.message }}</span>
+              }
+            </div>
+          }
+        </div>
+        <div>
+          <label class="label">Visible for role</label>
+          <select class="select" [field]="createChatForm.ForRole">
+            <option value="" disabled selected hidden>Select a role…</option>
+            @for (role of chatTypeOptions; track role.value) {
+              <option [value]="role.value">{{ GroupRole[role.value] }}</option>
+            }
+          </select>
+          @if (createChatForm.ForRole().invalid() && createChatForm.ForRole().touched()) {
+            <div class="field-error">
+              @for (error of createChatForm.ForRole().errors(); track error.kind) {
+                <span>{{ error.message }}</span>
+              }
+            </div>
+          }
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" (click)="onShowCreateChatForm()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create chat</button>
+        </div>
+      </form>
+    </div>
+  }
+
+  @if (showInvitePeopleForm()) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <button type="button" class="modal-close" (click)="showInvitePeopleForm.set(false)" title="Close"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" /></svg></button>
+        <div>
+          <h2 class="modal-title">Invite friends</h2>
+          <p class="mt-1 text-sm text-muted">Add friends to {{ selectedGroup()?.groupName }}.</p>
+        </div>
+        <input class="input" placeholder="Search friends…" (input)="onSearch($event)" />
+        <ul class="-mx-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto">
+          @for (friend of filteredFriends(); track friend.id) {
+            <li class="row px-2 py-2">
+              <img [src]="(friend.avatar | imageParse) ?? 'pic_placeholder.png'" class="avatar size-9" alt="" />
+              <span class="min-w-0 flex-1 truncate text-sm font-semibold">{{ friend.username }}</span>
+              @if (!invitedIds().has(friend.id)) {
+                <button type="button" class="btn btn-primary btn-sm" (click)="onInvite(friend.id)">Add</button>
+              } @else {
+                <span class="inline-flex items-center gap-1 text-xs font-semibold text-mint">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="size-4"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd" /></svg>
+                  Added
+                </span>
+              }
+            </li>
+          } @empty {
+            <li class="px-2 py-6 text-center text-sm text-muted">No friends to invite.</li>
+          }
+        </ul>
+      </div>
+    </div>
+  }
+
+  <section class="min-w-0 flex-1">
+    @if (selectedChat()) {
+      <app-chat class="block h-full"></app-chat>
+    } @else {
+      <div class="panel flex h-full items-center justify-center">
+        <div class="empty-state">
+          <span class="text-5xl font-light text-faint">#</span>
+          <p class="font-semibold text-fg">No chat selected</p>
+          <p>Pick a chat from the list or create a new one.</p>
         </div>
       </div>
     }
-  </aside>
-
-  <main class="min-h-full w-full justify-self-center shadow-2xl">
-    @if (selectedChat()) {
-      <app-chat></app-chat>
-    }
-  </main>
+  </section>
 </div>

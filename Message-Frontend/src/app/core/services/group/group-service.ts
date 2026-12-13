@@ -11,11 +11,25 @@ import { User } from '../../models/user';
 })
 export class GroupService {
   http = inject(HttpClient);
-  baseApiUrl = 'https://localhost/api/group';
+  baseApiUrl = 'https://localhost:5000/api/group';
   userService = inject(UserService);
   selectedUserGroupRole = signal<GroupRole | null>(null);
   groups = signal<Group[]>([]);
   selectedGroup = signal<Group | null>(null);
+  /** Bumped when group membership changes so member lists reload. */
+  membersVersion = signal(0);
+
+  /** Drops a group from local state, e.g. after deleting or leaving it. */
+  forgetGroup(groupId: number) {
+    this.groups.update((list) => list.filter((g) => g.groupId != groupId));
+    if (this.selectedGroup()?.groupId == groupId) this.selectedGroup.set(null);
+  }
+
+  clearState() {
+    this.groups.set([]);
+    this.selectedGroup.set(null);
+    this.selectedUserGroupRole.set(null);
+  }
 
   setUserGroupRole(groupId: number) {
     this.getUserRoleInGroup(groupId).subscribe({
