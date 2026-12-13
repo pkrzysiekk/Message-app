@@ -6,14 +6,15 @@ Legenda priorytetów: 🔴 krytyczny · 🟠 wysoki · 🟡 średni · 🟢 nisk
 
 ---
 
-## Etap 0 – Sekrety w repozytorium 🔴 (zrobić od razu)
+## Etap 0 – Pliki demonstracyjne w repozytorium 🟢
+
+Klucz RSA (`RSA/*.pem`), certyfikat `backendCert.pfx` oraz hasło i connection string w `appsettings.json` są w repozytorium **celowo**: to konfiguracja demonstracyjna, żeby projekt dało się uruchomić bez generowania własnych kluczy. Nie trzeba ich rotować.
 
 | # | Problem | Plik | Naprawa |
 |---|---------|------|---------|
-| 0.1 | Prywatny klucz RSA do podpisywania JWT jest w repozytorium. Każdy z dostępem do repo może wystawić sobie token dowolnego użytkownika. | `Message-Backend/Message-Backend/RSA/private_key.pem` | Wygenerować nową parę kluczy, usunąć plik z repo (`git rm --cached`), ładować klucz ze zmiennej środowiskowej / user-secrets / pliku poza repo. |
-| 0.2 | Certyfikat HTTPS (`.pfx`) w repo, a jego hasło i connection string do bazy w `appsettings.json`. | `Message-Backend/Message-Backend/backendCert.pfx`, `appsettings.json` | Wygenerować nowy certyfikat, zmienić hasło do bazy. W `appsettings.json` zostawić puste wartości, prawdziwe trzymać w `dotnet user-secrets` (dev) i zmiennych środowiskowych (prod). Dodać `appsettings.example.json`. |
-| 0.3 | `.gitignore` zawiera `*.pem` i `*.pfx`, ale pliki dodano wcześniej, więc nadal są śledzone. | `.gitignore` | Po `git rm --cached` reguły zaczną działać. Do decyzji: czy wyczyścić historię (`git filter-repo`), co zmienia hashe commitów i wymaga force-pusha. Rotacja kluczy (0.1, 0.2) jest konieczna niezależnie od tego. |
-| 0.4 | Śledzone pliki z `bin/Debug` (8 plików `*.deps.json` / `*.runtimeconfig.json`). | `Message-Backend/*/bin/` | `git rm -r --cached Message-Backend/*/bin`. |
+| 0.1 | Nie widać od razu, że te sekrety są tylko demonstracyjne. | `README.md` | Dodać w README notkę, że klucze i hasła w repo służą tylko do lokalnego demo, a przy prawdziwym wdrożeniu trzeba je wygenerować na nowo i trzymać poza repo (user-secrets / zmienne środowiskowe). |
+| 0.2 | `.gitignore` ma reguły `*.pem` i `*.pfx`, które są sprzeczne z celowym trzymaniem tych plików w repo. | `.gitignore` | Usunąć te reguły albo dodać wyjątki (`!Message-Backend/Message-Backend/RSA/*.pem`, `!Message-Backend/Message-Backend/backendCert.pfx`). |
+| 0.3 | Śledzone pliki z `bin/Debug` (8 plików `*.deps.json` / `*.runtimeconfig.json`). | `Message-Backend/*/bin/` | `git rm -r --cached Message-Backend/*/bin`. |
 
 ---
 
@@ -96,7 +97,7 @@ Legenda priorytetów: 🔴 krytyczny · 🟠 wysoki · 🟡 średni · 🟢 nisk
 
 1. **Testy backendu** – dodać projekt `Message-Backend.Tests` (xUnit + `WebApplicationFactory` + Testcontainers/PostgreSQL). Najpierw testy regresji dla Etapu 1: dostęp do wiadomości obcego czatu, usuwanie czatu przez Membera, eskalacja ról, pisanie po usunięciu z grupy.
 2. **Testy frontendu** – obecne `*.spec.ts` sprawdzają tylko utworzenie komponentu. Dodać testy dla `MessageService` (dekodowanie, rejestracja handlerów), guardów i `ChatComponent.canModifyMessage`.
-3. **CI (GitHub Actions)** – `dotnet build` + `dotnet test`, `npm ci && ng build && ng test`; skanowanie sekretów (np. gitleaks), żeby nie wróciły do repo.
+3. **CI (GitHub Actions)** – `dotnet build` + `dotnet test`, `npm ci && ng build && ng test`.
 4. **Docker Compose** – PostgreSQL + backend + frontend + nginx, żeby projekt dało się uruchomić jednym poleceniem.
 5. **README** – sekcja „Uruchomienie” (wymagania, konfiguracja sekretów, migracje). Poprawić ścieżki w „Code Structure” (`Backend/` → `Message-Backend/`, `Frontend/` → `Message-Frontend/`) i sekcję o bezpieczeństwie, która obecnie nie odpowiada stanowi kodu.
 
@@ -106,7 +107,7 @@ Legenda priorytetów: 🔴 krytyczny · 🟠 wysoki · 🟡 średni · 🟢 nisk
 
 | Krok | Zakres | Szacunek |
 |------|--------|----------|
-| 1 | Etap 0 (rotacja kluczy, usunięcie sekretów i `bin/`) | 0,5 dnia |
+| 1 | Etap 0 (notka w README, `.gitignore`, usunięcie `bin/`) | 1 godz. |
 | 2 | 1.1, 1.3, 1.4, 1.5, 1.7, 2.9 – najgroźniejsze luki + brakujące migracje | 1–2 dni |
 | 3 | Pozostałe punkty Etapu 1 i 4.1 (guardy) | 2–3 dni |
 | 4 | Etap 2 (uwierzytelnianie, konfiguracja) | 1–2 dni |
